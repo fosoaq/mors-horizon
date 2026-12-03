@@ -1898,6 +1898,10 @@ pub struct Renderer {
     pub gamma: f32,
     /// Optional full-light lightmap (Horizon Extras).
     pub fullbright: bool,
+    /// How opaque translucent terrain quads marked with `mesher::OPAQUE_LAYER` draw, 0..1 (a
+    /// native mod's faded blocks, such as an ore finder's terrain); 1 leaves them as they are.
+    /// The bit means nothing else in the translucent pass.
+    pub terrain_fade: f32,
     /// The Improved transparency option (`GameRenderer.useImprovedTransparency`).
     pub improved_transparency: bool,
     /// The last frame drew translucent blocks' cracks through its path (`translucent_cracks_transparent`).
@@ -2782,6 +2786,7 @@ impl Renderer {
             cracks_transparent: false,
             oit: None,
             fullbright: false,
+            terrain_fade: 1.0,
             animated_textures: true,
             present_modes,
             capture_copies: std::env::var_os("HORIZON_RENDER_CAPTURE")

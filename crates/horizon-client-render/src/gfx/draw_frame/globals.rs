@@ -145,7 +145,8 @@ impl Renderer {
             hdr_light: [
                 // Not HDR's: the anisotropy terrain.wgsl filters distant tiles with.
                 f32::from(self.max_anisotropy),
-                0.0,
+                // `terrain_fade`, for the marked translucent terrain quads.
+                self.terrain_fade.clamp(0.0, 1.0),
                 // HDR output is on.
                 if self.hdr.is_some() { 1.0 } else { 0.0 },
                 f32::from(u8::from(hdr_gain)),

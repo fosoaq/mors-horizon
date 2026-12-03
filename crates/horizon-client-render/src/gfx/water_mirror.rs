@@ -92,7 +92,7 @@ impl Renderer {
                     view_proj: mirrored.to_cols_array_2d(),
                     inverse_view,
                     fog_ends,
-                    hdr_light: [0.0, 0.0, globals.hdr_light[2], 0.0],
+                    hdr_light: [0.0, globals.hdr_light[1], globals.hdr_light[2], 0.0],
                     sunrise: if frame.celestial_visibility.hide_sunrise {
                         [0.0; 4]
                     } else {
