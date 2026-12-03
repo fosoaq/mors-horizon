@@ -1101,7 +1101,17 @@ fn receive_brand(payload: &cfg::CustomPayload, send: &ingress::Producer<Event>) 
     }
 }
 
+/// `ClientCommonPacketListenerImpl.handleKeepAlive` in play: answered at once, on the reading
+/// thread, so a busy game never times out. Its own function so a native mod can answer later.
+#[horizon_mod_api_macros::replaceable]
+fn answer_keep_alive(keep_alive: cfg::KeepAlive, writer: &Arc<Mutex<Option<QueuedWriter>>>) {
+    if let Some(w) = writer.lock().unwrap().as_mut() {
+        let _ = w.send(&play::Serverbound::KeepAlive(keep_alive).encode());
+    }
+}
+
 /// `ClientBrandRetriever.getClientModName`: vanilla's default client brand.
+#[horizon_mod_api_macros::replaceable]
 fn brand() -> Vec<u8> {
     let mut w = horizon_protocol::buf::Writer::new();
     w.string("vanilla");

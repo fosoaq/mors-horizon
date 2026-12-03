@@ -183,10 +183,8 @@ impl KeepAliveLookahead {
                         && let Ok(packet) = play::Clientbound::decode(id, &payload)
                         && matches!(packet, play::Clientbound::KeepAlive(_))
                     {
-                        if let play::Clientbound::KeepAlive(ref k) = packet
-                            && let Some(w) = shared_writer.lock().unwrap().as_mut()
-                        {
-                            let _ = w.send(&play::Serverbound::KeepAlive(k.clone()).encode());
+                        if let play::Clientbound::KeepAlive(ref k) = packet {
+                            super::answer_keep_alive(k.clone(), shared_writer);
                         }
                         if self.deferred.is_empty() {
                             if let Some(rec) = recorder.lock().unwrap().as_ref()
@@ -478,7 +476,7 @@ pub(super) fn receive_play(
         match packet {
             play::Clientbound::KeepAlive(k) => {
                 if !already_answered {
-                    reply(play::Serverbound::KeepAlive(k));
+                    super::answer_keep_alive(k, shared_writer);
                 }
             }
             play::Clientbound::ResourcePackPush(p) => {
