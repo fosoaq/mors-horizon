@@ -264,6 +264,10 @@ impl MotionWorld<'_, '_, '_> {
         } else {
             Pose::Standing
         };
+        let client = matches!(
+            self.loop_context.side(),
+            horizon_world::native_load_context::LoopSide::Client
+        );
         if !self.player.spectator {
             let d_dim = self.player.dimensions_for_pose(desired)?;
             let swim_dim = self.player.dimensions_for_pose(Pose::Swimming)?;
@@ -271,7 +275,8 @@ impl MotionWorld<'_, '_, '_> {
                 && d_dim.height >= swim_dim.height
                 && self.can_fit_pose(desired)?
             {
-                return self.player.set_pose(desired);
+                let pose = self_pose(client, self.player.pose, desired);
+                return self.player.set_pose(pose);
             }
         }
         if !self.can_fit_pose(Pose::Swimming)? {
@@ -284,6 +289,7 @@ impl MotionWorld<'_, '_, '_> {
         } else {
             Pose::Swimming
         };
+        let pose = self_pose(client, self.player.pose, pose);
         self.player.set_pose(pose)
     }
     /// The end of a server's copy of a player's tick (`ServerPlayer.doTick`
@@ -328,6 +334,15 @@ impl MotionWorld<'_, '_, '_> {
         }
         Ok(())
     }
+}
+
+/// The pose `Player.updatePlayerPose` gives this player: `pose`, chosen while it was in
+/// `current`; `client` is the client's own player (false: a server moving its player).
+/// Replaceable so a native mod can keep a player out of a pose.
+#[horizon_mod_api_macros::replaceable]
+pub fn self_pose(client: bool, current: Pose, pose: Pose) -> Pose {
+    let _ = (client, current);
+    pose
 }
 
 /// Effective dimensions for `pose` at `scale`, applying an `entity_size` answer when it holds.
