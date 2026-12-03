@@ -2514,6 +2514,20 @@ impl Mesher<'_> {
             &mut MeshScratch::default(),
         )
     }
+    /// Turns the states a mod hides (`hidden_states`) to air in a padded section's `blocks`
+    /// (`pi` order, a `B`-block border around the 16³ section). Its own function so a native
+    /// mod can hide by position too, such as ores no air touches.
+    #[horizon_mod_api_macros::replaceable]
+    fn hide_states(&self, blocks: &mut [u32]) {
+        if self.hidden_states.is_empty() {
+            return;
+        }
+        for id in blocks {
+            if self.hidden_states[*id as usize] {
+                *id = 0;
+            }
+        }
+    }
     /// The meshing workers' path: `out`'s buffers and `scratch` are reused
     /// rather than allocated per section.
     pub fn mesh_reusing(
@@ -2594,13 +2608,7 @@ impl Mesher<'_> {
         }
         let own = scratch.own.get_or_insert_with(|| Box::new([0; 4096]));
         scratch.padded.fill(region, sy, own);
-        if !self.hidden_states.is_empty() {
-            for id in &mut scratch.padded.blocks {
-                if self.hidden_states[*id as usize] {
-                    *id = 0;
-                }
-            }
-        }
+        self.hide_states(&mut scratch.padded.blocks);
         let pad = &scratch.padded;
         solid_rows(pad, &self.tables.solid, &mut scratch.solid_rows);
         let opaque = &scratch.solid_rows;
