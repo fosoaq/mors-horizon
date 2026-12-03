@@ -12288,7 +12288,10 @@ impl Renderer {
         // material (the outline pass draws them from there).
         let outline_base = posed + self.entity_batch.combined.len() as u32;
         let outlined = skin.map_or(0, |s| s.outline_vertices);
-        let entity_vertices = u64::from(outline_base) + u64::from(outlined);
+        // Entities drawn again over everything (`SkinFrame::see_through_since`), after them.
+        let seen_through = skin.map_or(0, |s| s.see_through_vertices);
+        let entity_vertices =
+            u64::from(outline_base) + u64::from(outlined) + u64::from(seen_through);
         if entity_vertices > self.entity_capacity {
             let capacity = entity_vertices.next_power_of_two();
             let size = capacity * std::mem::size_of::<Vertex>() as u64;
@@ -12770,7 +12773,8 @@ impl Renderer {
                 })
                 .max(weather_quads)
                 .max(frame.glowing.len() as u32 / 4)
-                .max(outlined / 4);
+                .max(outlined / 4)
+                .max(seen_through / 4);
         if max_quads > self.index_quads {
             let quads = max_quads.next_power_of_two();
             let Some(indices) = Self::grown_quad_indices(&self.device, &self.queue, quads) else {
@@ -15298,6 +15302,21 @@ impl Renderer {
                 pass.set_bind_group(0, &self.group, &[]);
             }
             // LevelRenderer.executeSeeThrough, after the rest of the world.
+            if seen_through > 0 {
+                // Entities a mod sees through walls, posed on the GPU after the outlines; the
+                // text over everything goes on top of them.
+                pass.stage(self.own_timing.as_mut(), "see-through entities");
+                pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
+                pass.set_pipeline(&self.see_through_pipeline);
+                pass.set_bind_group(0, &self.entity_group, &[]);
+                pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    0..seen_through / 4 * 6,
+                    (outline_base + outlined) as i32,
+                    0..1,
+                );
+                pass.set_bind_group(0, &self.group, &[]);
+            }
             if see_through_quads > 0 && !see_through_after_pack {
                 pass.stage(self.own_timing.as_mut(), "see-through");
                 pass.set_vertex_buffer(0, self.entity_buffer.slice(..));

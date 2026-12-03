@@ -77,6 +77,30 @@ impl Game<'_> {
 
     /// Adds one glowing entity's geometry to the outline pass in `rgb`, the textures'
     /// alpha kept (`OutlineBufferSource`'s team-coloured copy of each draw).
+    /// Whether `mob` is drawn again over everything, without depth, and in what colour
+    /// (`Vertex::color`, its alpha the strength): None in the game, a native mod's answer
+    /// (an entity seen through walls).
+    pub(super) fn mob_see_through(&self, mob: &Mob) -> Option<u32> {
+        let _ = mob;
+        None
+    }
+
+    /// Copies one entity's CPU `vertices` to be drawn over everything in `color`
+    /// ([`Self::mob_see_through`]), back faces dropped as the see-through pass shades them.
+    pub(super) fn mark_see_through(&self, vertices: &[Vertex], color: u32) {
+        self.see_through_mob_vertices
+            .borrow_mut()
+            .extend(vertices.iter().map(|v| {
+                let mut normal = v.normal;
+                normal[3] = horizon_client::mesher::SHADED_CULL_W;
+                Vertex {
+                    color,
+                    normal,
+                    ..*v
+                }
+            }));
+    }
+
     pub(super) fn mark_outline(&self, vertices: &[Vertex], rgb: u32) {
         let color = horizon_client::mobs::render::abgr(rgb);
         self.glowing_vertices.borrow_mut().extend(

@@ -119,6 +119,11 @@ pub struct SkinFrame {
     pub outline_jobs: Vec<SkinJob>,
     /// Vertices the outline jobs write.
     pub outline_vertices: u32,
+    /// Entities drawn again over everything, without depth ([`SkinFrame::see_through_since`]),
+    /// posed after the outline jobs: `dst` counts from the first.
+    pub see_through_jobs: Vec<SkinJob>,
+    /// Vertices the see-through jobs write.
+    pub see_through_vertices: u32,
 }
 
 impl SkinFrame {
@@ -130,6 +135,8 @@ impl SkinFrame {
         self.vertices = 0;
         self.outline_jobs.clear();
         self.outline_vertices = 0;
+        self.see_through_jobs.clear();
+        self.see_through_vertices = 0;
     }
 
     /// Copies the draws since job `first` into the glowing entities' outline
@@ -154,6 +161,22 @@ impl SkinFrame {
                 ..job
             });
             self.outline_vertices += job.count;
+        }
+    }
+
+    /// Copies the draws since job `first` to be drawn again over everything, without depth
+    /// (`Frame::see_through`'s pass), in `color` (`Vertex::color`, its alpha the strength),
+    /// shaded as they are, their back faces dropped.
+    pub fn see_through_since(&mut self, first: usize, color: u32) {
+        for i in first..self.jobs.len() {
+            let job = self.jobs[i];
+            self.see_through_jobs.push(SkinJob {
+                dst: self.see_through_vertices,
+                color,
+                cull: 1,
+                ..job
+            });
+            self.see_through_vertices += job.count;
         }
     }
 
@@ -183,6 +206,7 @@ impl SkinFrame {
             || !self.new_model.is_empty()
             || !self.jobs.is_empty()
             || !self.outline_jobs.is_empty()
+            || !self.see_through_jobs.is_empty()
     }
 }
 
@@ -406,6 +430,10 @@ impl EntitySkin {
                 .chain(frame.outline_jobs.iter().map(|job| SkinJob {
                     dst: job.dst + outline_base,
                     ..*job
+                }))
+                .chain(frame.see_through_jobs.iter().map(|job| SkinJob {
+                    dst: job.dst + outline_base + frame.outline_vertices,
+                    ..*job
                 })),
             out,
         );
@@ -439,10 +467,17 @@ impl EntitySkin {
             uploads,
             encoder,
             &frame.parts,
-            frame.outline_jobs.iter().map(|job| SkinJob {
-                dst: job.dst + outline_base,
-                ..*job
-            }),
+            frame
+                .outline_jobs
+                .iter()
+                .map(|job| SkinJob {
+                    dst: job.dst + outline_base,
+                    ..*job
+                })
+                .chain(frame.see_through_jobs.iter().map(|job| SkinJob {
+                    dst: job.dst + outline_base + frame.outline_vertices,
+                    ..*job
+                })),
             outline_out,
         );
     }
@@ -804,6 +839,8 @@ mod tests {
             vertices: 120,
             outline_jobs: Vec::new(),
             outline_vertices: 0,
+            see_through_jobs: Vec::new(),
+            see_through_vertices: 0,
         };
         // A glowing entity's silhouette: the item job and the first job again,
         // in its team colour with no normal.

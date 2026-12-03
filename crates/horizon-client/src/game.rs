@@ -1406,6 +1406,8 @@ struct Game<'a> {
     skin_frame: std::cell::RefCell<horizon_client::gfx::entity_skin::SkinFrame>,
     /// The glowing entities' silhouettes this frame (game/entities/glowing.rs).
     glowing_vertices: std::cell::RefCell<Vec<Vertex>>,
+    /// Entities drawn again over everything this frame (`mob_see_through`), drawn on the CPU.
+    see_through_mob_vertices: std::cell::RefCell<Vec<Vertex>>,
     /// Client mods' sounds (`play_local_sound`): those waiting for the next audio update
     /// (`tick_sound_engine`), the stops and fades asked of them, and their handles.
     mod_sounds: native_local_sounds::ModSounds,
@@ -5794,6 +5796,8 @@ impl Game<'_> {
         laps.lap("eg_entities");
         let mut see_through = std::mem::take(&mut self.see_through_vertices);
         see_through.clear();
+        // Entities over everything first, name tags and texts over them.
+        see_through.extend(self.see_through_mob_vertices.get_mut().drain(..));
         self.name_tag_geometry(camera, alpha, &mut out, &mut see_through);
         self.test_instance_marker_geometry(camera, &mut out, &mut see_through);
         self.debug_renderer_geometry(camera, &mut out);
@@ -6807,6 +6811,7 @@ impl Game<'_> {
         self.entity_vertices.clear();
         self.see_through_vertices.clear();
         self.glowing_vertices.get_mut().clear();
+        self.see_through_mob_vertices.get_mut().clear();
         self.shadow_only_vertices.get_mut().clear();
         self.clear_entity_marks();
         self.skin_models
@@ -9351,6 +9356,7 @@ impl Game<'_> {
         let mut static_block_entity_stats = StaticCacheFrameStats::default();
         self.see_through_vertices.clear();
         self.glowing_vertices.get_mut().clear();
+        self.see_through_mob_vertices.get_mut().clear();
         self.shadow_only_vertices.get_mut().clear();
         pr.lap("pr_entity_setup");
         // The pack is chosen before entity geometry, so a pack that starts this frame
@@ -11883,6 +11889,7 @@ impl<'a> Game<'a> {
             skin_models: Default::default(),
             skin_frame: Default::default(),
             glowing_vertices: Default::default(),
+            see_through_mob_vertices: Default::default(),
             mod_sounds: Default::default(),
             mod_clear_particles: Default::default(),
             pack_ids: None,
