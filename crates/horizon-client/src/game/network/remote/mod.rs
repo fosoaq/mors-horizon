@@ -401,6 +401,12 @@ impl CartLerp {
     }
 }
 
+/// `AbstractInterpolationHandler.interpolationSteps` for a living entity of type `kind`: its
+/// type's update interval. Its own function so a native mod can shorten the steps.
+fn interpolation_steps(kind: &str) -> i32 {
+    horizon_client::lan::tracking::settings(kind).1 as i32
+}
+
 /// `SteppedInterpolationHandler.doInterpolate`'s `setPos` and `setRot` on a
 /// mob: its yaw kept continuous (the same turn as vanilla's, without the
 /// wrap that would spin it in the frame between ticks), its pitch clamped.
