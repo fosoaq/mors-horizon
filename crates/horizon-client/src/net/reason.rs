@@ -62,7 +62,7 @@ pub fn save_friends_relay(relay: &str) {
 /// Reach the friend's world from the code (directly, or through a relay)
 /// and open the tunnel: the loopback address to connect to, and the token to send on it first.
 /// Without a resolver (a build without Play with Friends) the address is refused, never retried.
-pub(super) fn join_friend(
+pub fn join_friend(
     code: &str,
     lang: &Language,
     send: &ingress::Producer<Event>,
@@ -92,12 +92,12 @@ pub(super) fn join_friend(
     Ok(("127.0.0.1".to_owned(), opened.port, opened.token))
 }
 
-pub(super) fn status(send: &ingress::Producer<Event>, text: &str) {
+pub fn status(send: &ingress::Producer<Event>, text: &str) {
     let _ = send.send(Event::Status(text.to_owned()));
 }
 
 /// A translation, or the key itself (Language.getOrDefault).
-pub(super) fn tr(lang: &Language, key: &str) -> String {
+pub fn tr(lang: &Language, key: &str) -> String {
     lang.get(key).cloned().unwrap_or_else(|| key.to_owned())
 }
 
@@ -242,7 +242,7 @@ pub(super) fn component_json(tag: &Tag) -> serde_json::Value {
 pub(super) fn connecting_line(host: &str, port: u16) -> String {
     format!("Connecting to {host}, {port}")
 }
-pub(super) fn log_connecting(host: &str, port: u16) {
+pub fn log_connecting(host: &str, port: u16) {
     // ConnectScreen.UNIQUE_THREAD_ID: the first connector is #1.
     static CONNECTORS: AtomicU32 = AtomicU32::new(0);
     let n = CONNECTORS.fetch_add(1, Ordering::Relaxed) + 1;
@@ -256,7 +256,7 @@ pub(super) fn log_connecting(host: &str, port: u16) {
 /// Why opening the socket failed. `ConnectScreen.startConnecting`: an address that resolves to
 /// nothing ends with `disconnect.genericReason` around `disconnect.unknownHost` ("Unknown host"
 /// in the player's language); any other failure keeps its message.
-pub(super) fn connect_failed(e: &horizon_protocol::Error, lang: &Language) -> Reason {
+pub fn connect_failed(e: &horizon_protocol::Error, lang: &Language) -> Reason {
     if e.is_unknown_host() {
         let unknown = tr(lang, "disconnect.unknownHost");
         Reason {
@@ -275,7 +275,7 @@ pub(super) fn connect_failed(e: &horizon_protocol::Error, lang: &Language) -> Re
 /// ("Internal Exception: ...") and the exception kept for its report
 /// (`ClientCommonPacketListenerImpl.createDisconnectionInfo`); a stream the server closed ends
 /// with `disconnect.endOfStream` (`Connection.channelInactive`).
-pub(super) fn connection_lost(e: horizon_protocol::Error, lang: &Language) -> Reason {
+pub fn connection_lost(e: horizon_protocol::Error, lang: &Language) -> Reason {
     if e.is_timed_out() {
         Reason::plain(tr(lang, "disconnect.timeout"))
     } else if e.is_end_of_stream() {
@@ -431,7 +431,7 @@ pub fn keep_releases_in(home: &std::path::Path) {
 /// (`ServerData.isLan`), and the host decides. A vanilla client always has an
 /// account; Horizon without one never joins anything (Mojang's rules: no play
 /// without an account that owns the game), LAN included.
-pub(super) fn continues_after_failed_join(lan: bool, signed_in: bool) -> bool {
+pub fn continues_after_failed_join(lan: bool, signed_in: bool) -> bool {
     lan && signed_in
 }
 
@@ -439,7 +439,7 @@ pub(super) fn continues_after_failed_join(lan: bool, signed_in: bool) -> bool {
 /// multiplayer list passes the sender's IP and the announced port). Anything
 /// else is an invalid address, so a LAN announcement never starts a host name
 /// or SRV lookup.
-pub(super) fn lan_target(address: &str) -> Option<(String, u16)> {
+pub fn lan_target(address: &str) -> Option<(String, u16)> {
     let target: std::net::SocketAddr = address.parse().ok()?;
     (target.port() != 0).then(|| (target.ip().to_string(), target.port()))
 }
