@@ -1309,6 +1309,15 @@ fn bundle_entry_bytes(payload_capacity: usize, packet: &play::Clientbound) -> us
 /// Route one game event either straight to the channel or into the open
 /// bundle. A bundle is published once, after its closing delimiter, so the
 /// game can only ever receive it whole.
+/// `ClientCommonPacketListenerImpl.handleKeepAlive` in play: answered at once, on the reading
+/// thread, so a busy game never times out. Its own function so a native mod can answer later.
+#[horizon_mod_api_macros::replaceable]
+fn answer_keep_alive(keep_alive: cfg::KeepAlive, writer: &Arc<Mutex<Option<QueuedWriter>>>) {
+    if let Some(w) = writer.lock().unwrap().as_mut() {
+        let _ = w.send(&play::Serverbound::KeepAlive(keep_alive).encode());
+    }
+}
+
 fn emit(send: &ingress::Producer<Event>, batch: &mut Option<Vec<Event>>, event: Event) -> bool {
     match batch {
         Some(events) => {
@@ -1454,7 +1463,7 @@ fn receive_play(
             }
         };
         match packet {
-            play::Clientbound::KeepAlive(k) => reply(play::Serverbound::KeepAlive(k)),
+            play::Clientbound::KeepAlive(k) => answer_keep_alive(k, shared_writer),
             play::Clientbound::ResourcePackPush(p) => {
                 let _ = emit(send, &mut batch, Event::PackPush(p));
             }
@@ -2055,6 +2064,7 @@ fn receive_brand(payload: &cfg::CustomPayload, send: &ingress::Producer<Event>) 
 }
 
 /// `ClientBrandRetriever.getClientModName`: vanilla's default client brand.
+#[horizon_mod_api_macros::replaceable]
 fn brand() -> Vec<u8> {
     let mut w = horizon_protocol::buf::Writer::new();
     w.string("vanilla");
