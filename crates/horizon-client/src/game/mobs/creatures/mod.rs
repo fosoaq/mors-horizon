@@ -8096,6 +8096,8 @@ impl Game<'_> {
                 camera: true,
                 rays: false,
             };
+            // Drawn again over everything (a mod's see-through entity): never culled as hidden.
+            let see_through = self.mob_see_through(mob);
             if beam.is_none() {
                 let (lo, hi) = super::entity_culling::cull_box(mob, alpha);
                 let (lo, hi) = (
@@ -8104,6 +8106,7 @@ impl Game<'_> {
                 );
                 match self.sight(lo, hi) {
                     Some(seen) => sight = seen,
+                    None if see_through.is_some() => {}
                     None => continue,
                 }
             }
@@ -8362,6 +8365,12 @@ impl Game<'_> {
                 self.mod_layer_geometry(mob, who, parts, added, alpha as f32, camera, packed, out);
             }
             self.mod_render_post(mob, who, parts, alpha as f32, camera, packed, out);
+            if let Some(color) = see_through {
+                self.mark_see_through(&out[entity_start..], color);
+                if let Some(((first, _, _), _)) = skinned {
+                    self.skin_frame.borrow_mut().see_through_since(first, color);
+                }
+            }
             if let Some(rgb) = outline {
                 self.mark_outline(&out[entity_start..], rgb);
                 if let Some(((first, _, _), _)) = skinned {
@@ -8379,7 +8388,11 @@ impl Game<'_> {
                 self.ray_only(out, entity_start);
                 continue;
             }
-            if outline.is_none() && culling.checks_vertices() && beam.is_none() {
+            if outline.is_none()
+                && see_through.is_none()
+                && culling.checks_vertices()
+                && beam.is_none()
+            {
                 // What the GPU draws of the mob counts by its bounds' corners.
                 self.culled_for_rays(|| self.cull_skinned(out, entity_start, skinned));
             }
