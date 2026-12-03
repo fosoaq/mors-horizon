@@ -36,7 +36,9 @@ struct Globals {
     // the views reach it, else 0 (`rotated_grid`), w: log2(y) for `rotated_grid` and `sample_nearest`.
     filtering: vec4<f32>,
     // HDR output: z 1 with it on, which nothing here reads; w: apply the no-pack HDR gain;
-    // HDR_WRITE_LIGHT independently keeps float alpha as coverage. x and y are unused.
+    // HDR_WRITE_LIGHT independently keeps float alpha as coverage. y: the alpha of translucent
+    // terrain quads whose layer has bit 15 (a mod's faded blocks, Renderer::terrain_fade). x is
+    // unused.
     hdr_light: vec4<f32>,
     // What `hdr_written` reads (hdr_light.wgsl): the display's headroom, the look and debug.
     hdr_settings: vec4<f32>,
@@ -859,10 +861,18 @@ fn solid_finish_at(in: TerrainOut, texel: vec4<f32>, color: vec4<f32>, du: vec2<
 // Water, glass and other see-through faces draw whole as they fade in, the
 // layer drawn first in front (gfx.rs's water tiers): dithered, the faded-out
 // pixels showed the layer behind through the one in front, twice the water.
+// A translucent quad whose layer has bit 15 is a mod's faded block (`Renderer::terrain_fade`):
+// its texels at that alpha.
+fn faded_terrain(color: vec4<f32>, layer: u32) -> vec4<f32> {
+    if (layer & 0x8000u) != 0u {
+        return vec4(color.rgb, color.a * globals.hdr_light.y);
+    }
+    return color;
+}
 @fragment fn fs_translucent(wire: TerrainWire) -> @location(0) vec4<f32> {
     let in = from_wire(wire);
     let texel = sprite(in.uv, in.layer & 0x7fffu);
-    var color = texel * in.color;
+    var color = faded_terrain(texel * in.color, in.layer);
     color = mix(globals.fog_color * vec4(1.0, 1.0, 1.0, color.a), color, in.visibility);
     if color.a < 0.01 { discard; }
     let finished = apply_fog(color, in.spherical, in.cylindrical);
