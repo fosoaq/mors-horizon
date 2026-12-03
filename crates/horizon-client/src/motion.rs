@@ -1044,6 +1044,9 @@ impl MotionWorld<'_, '_, '_> {
             subject: Some(self.player.powder_snow_subject()),
         }
     }
+    /// The blocks, entities and world border this player's moves meet. Replaceable so a native
+    /// mod can leave the border out.
+    #[horizon_mod_api_macros::replaceable]
     fn movement_collisions(
         &self,
     ) -> crate::collisions::EntityCollisions<'_, SceneCollisions<'_, '_>> {
