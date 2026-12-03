@@ -1784,16 +1784,18 @@ const DIRECTIONS: [(Direction, [i32; 3], u8); 6] = [
     direction_info(Direction::East),
 ];
 const fn direction_info(d: Direction) -> (Direction, [i32; 3], u8) {
+    // Inside a function, not at the module's top: the mixin tool re-exports a module's items
+    // by name, and an unnamed `const _` there gave it `pub use …::mesher::_`.
+    const _: () = {
+        assert!(Direction::Down as u8 == ModelDirection::Down as u8);
+        assert!(Direction::Up as u8 == ModelDirection::Up as u8);
+        assert!(Direction::North as u8 == ModelDirection::North as u8);
+        assert!(Direction::South as u8 == ModelDirection::South as u8);
+        assert!(Direction::West as u8 == ModelDirection::West as u8);
+        assert!(Direction::East as u8 == ModelDirection::East as u8);
+    };
     (d, d.normal(), d.opposite() as u8)
 }
-const _: () = {
-    assert!(Direction::Down as u8 == ModelDirection::Down as u8);
-    assert!(Direction::Up as u8 == ModelDirection::Up as u8);
-    assert!(Direction::North as u8 == ModelDirection::North as u8);
-    assert!(Direction::South as u8 == ModelDirection::South as u8);
-    assert!(Direction::West as u8 == ModelDirection::West as u8);
-    assert!(Direction::East as u8 == ModelDirection::East as u8);
-};
 /// `step_index` of each direction's normal, indexed like `DIRECTIONS`: the
 /// padded index of a block's neighbour is its own plus one of these.
 const OFFSETS: [isize; 6] = {
