@@ -262,7 +262,7 @@ impl QueuedWriter {
         }
         self.sender.lock().unwrap().take();
     }
-    pub(crate) fn send(&self, body: &[u8]) -> Result<()> {
+    pub fn send(&self, body: &[u8]) -> Result<()> {
         if !self.alive.load(Ordering::Acquire) {
             return Err(Error::new("client writer disconnected"));
         }
