@@ -248,7 +248,7 @@ impl Game<'_> {
                 };
                 let pace = interpolation_pace(r.session.server_version());
                 let handler = r.stepped.entry(id).or_insert_with(|| {
-                    let interval = horizon_client::lan::tracking::settings(&m.kind.id).1 as i32;
+                    let interval = interpolation_steps(&m.kind.id);
                     let handler = SteppedInterpolation::paced(interval, pace);
                     if &*m.kind.id == "minecraft:player" {
                         handler.over(3)
@@ -276,9 +276,7 @@ impl Game<'_> {
                 };
                 let pace = interpolation_pace(r.session.server_version());
                 let handler = r.stepped.entry(id).or_insert_with(|| {
-                    let interval =
-                        horizon_client::lan::tracking::settings("minecraft:armor_stand").1;
-                    SteppedInterpolation::paced(interval as i32, pace)
+                    SteppedInterpolation::paced(interpolation_steps("minecraft:armor_stand"), pace)
                 });
                 if let Some(at) = stepped_move(handler, packet, entity, position, path, rotation) {
                     a.pitch = interpolated_pitch(a.pitch, at.pitch);
