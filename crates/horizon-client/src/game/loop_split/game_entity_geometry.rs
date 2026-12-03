@@ -179,6 +179,8 @@ impl Game<'_> {
         laps.lap("eg_entities");
         let mut see_through = std::mem::take(&mut self.see_through_vertices);
         see_through.clear();
+        // Entities over everything first, name tags and texts over them.
+        see_through.extend(self.see_through_mob_vertices.get_mut().drain(..));
         self.name_tag_geometry(camera, alpha, &mut out, &mut see_through);
         self.test_instance_marker_geometry(camera, &mut out, &mut see_through);
         self.debug_renderer_geometry(camera, &mut out);

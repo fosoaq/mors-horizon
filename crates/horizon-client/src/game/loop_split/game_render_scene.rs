@@ -617,6 +617,7 @@ impl Game<'_> {
         let mut still_skulls = StillSkullFrame::default();
         self.see_through_vertices.clear();
         self.glowing_vertices.get_mut().clear();
+        self.see_through_mob_vertices.get_mut().clear();
         self.shadow_only_vertices.get_mut().clear();
         pr.lap("pr_entity_setup");
         // The pack is chosen before entity geometry, so a pack that starts this frame

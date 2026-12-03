@@ -68,6 +68,8 @@ pub(super) struct WorldPassInput<'a, 'f> {
     pub(super) additive_quads: u32,
     pub(super) hand_quads: u32,
     pub(super) see_through_quads: u32,
+    pub(super) seen_through_base: u32,
+    pub(super) seen_through: u32,
     pub(super) see_through_after_pack: bool,
     pub(super) hand_in_world: bool,
     pub(super) outline_edges: usize,
@@ -147,6 +149,8 @@ impl Renderer {
             additive_quads,
             hand_quads,
             see_through_quads,
+            seen_through_base,
+            seen_through,
             see_through_after_pack,
             hand_in_world,
             outline_edges,
@@ -1700,6 +1704,17 @@ impl Renderer {
                 pass.set_bind_group(0, &self.group, &[]);
             }
             // LevelRenderer.executeSeeThrough, after the rest of the world.
+            if seen_through > 0 {
+                // Entities a mod sees through walls, posed on the GPU after the outlines; the
+                // text over everything goes on top of them.
+                pass.stage(self.own_timing.as_mut(), "see-through entities");
+                pass.set_vertex_buffer(0, self.entity_buffer.slice(..));
+                pass.set_pipeline(&self.see_through_pipeline);
+                pass.set_bind_group(0, &self.entity_group, &[]);
+                pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..seen_through / 4 * 6, seen_through_base as i32, 0..1);
+                pass.set_bind_group(0, &self.group, &[]);
+            }
             if see_through_quads > 0 && !see_through_after_pack {
                 pass.stage(self.own_timing.as_mut(), "see-through");
                 pass.set_vertex_buffer(0, self.entity_buffer.slice(..));

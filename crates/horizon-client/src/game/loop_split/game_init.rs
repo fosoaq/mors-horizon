@@ -285,6 +285,7 @@ impl<'a> Game<'a> {
             distant_entities: Default::default(),
             stand_draws: Default::default(),
             glowing_vertices: Default::default(),
+            see_through_mob_vertices: Default::default(),
             hand_shading: Default::default(),
             mod_sounds: Default::default(),
             mod_clear_particles: Default::default(),

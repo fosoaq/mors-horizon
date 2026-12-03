@@ -1551,6 +1551,8 @@ struct Game<'a> {
         std::cell::RefCell<horizon_client::fast_hash::FxHashMap<u32, armor_stands::StandDraw>>,
     /// The glowing entities' silhouettes this frame (game/entities/glowing.rs).
     glowing_vertices: std::cell::RefCell<Vec<Vertex>>,
+    /// Entities drawn again over everything this frame (`mob_see_through`), drawn on the CPU.
+    see_through_mob_vertices: std::cell::RefCell<Vec<Vertex>>,
     /// The hand's vertices a mod's pipeline shades this frame, with its slot (`shade_hand`).
     hand_shading: Vec<(std::ops::Range<u32>, u32)>,
     /// Client mods' sounds (`play_local_sound`): those waiting for the next audio update

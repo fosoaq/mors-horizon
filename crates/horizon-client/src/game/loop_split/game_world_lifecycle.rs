@@ -453,6 +453,7 @@ impl Game<'_> {
         self.entity_vertices.clear();
         self.see_through_vertices.clear();
         self.glowing_vertices.get_mut().clear();
+        self.see_through_mob_vertices.get_mut().clear();
         self.shadow_only_vertices.get_mut().clear();
         self.clear_entity_marks();
         self.skin_models

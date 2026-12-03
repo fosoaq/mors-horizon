@@ -166,6 +166,11 @@ pub struct SkinFrame {
     pub cutouts: Vec<(u32, SkinJob)>,
     /// Whether the world draw has any standalone skins to separate.
     pub has_cutouts: bool,
+    /// Entities drawn again over everything, without depth ([`SkinFrame::see_through_since`]),
+    /// posed after the outline and cutout jobs: `dst` counts from the first.
+    pub see_through_jobs: Vec<SkinJob>,
+    /// Vertices the see-through jobs write.
+    pub see_through_vertices: u32,
 }
 
 impl SkinFrame {
@@ -179,6 +184,8 @@ impl SkinFrame {
         self.outline_vertices = 0;
         self.cutouts.clear();
         self.has_cutouts = false;
+        self.see_through_jobs.clear();
+        self.see_through_vertices = 0;
     }
 
     /// Copies the draws since job `first` into the glowing entities' outline
@@ -203,6 +210,22 @@ impl SkinFrame {
                 ..job
             });
             self.outline_vertices += job.count;
+        }
+    }
+
+    /// Copies the draws since job `first` to be drawn again over everything, without depth
+    /// (`Frame::see_through`'s pass), in `color` (`Vertex::color`, its alpha the strength),
+    /// shaded as they are, their back faces dropped.
+    pub fn see_through_since(&mut self, first: usize, color: u32) {
+        for i in first..self.jobs.len() {
+            let job = self.jobs[i];
+            self.see_through_jobs.push(SkinJob {
+                dst: self.see_through_vertices,
+                color,
+                cull: 1,
+                ..job
+            });
+            self.see_through_vertices += job.count;
         }
     }
 
@@ -233,6 +256,7 @@ impl SkinFrame {
             || !self.jobs.is_empty()
             || !self.cutouts.is_empty()
             || !self.outline_jobs.is_empty()
+            || !self.see_through_jobs.is_empty()
     }
 
     /// A single workgroup sorts the body's faces. Leave split or oversized
@@ -522,6 +546,10 @@ impl EntitySkin {
                 .chain(frame.cutouts.iter().map(|(_, job)| SkinJob {
                     dst: job.dst + outline_base + frame.outline_vertices,
                     ..*job
+                }))
+                .chain(frame.see_through_jobs.iter().map(|job| SkinJob {
+                    dst: job.dst + outline_base + frame.outline_vertices + frame.cutout_vertices(),
+                    ..*job
                 })),
             out,
         );
@@ -554,10 +582,17 @@ impl EntitySkin {
             uploads,
             encoder,
             &frame.parts,
-            frame.outline_jobs.iter().map(|job| SkinJob {
-                dst: job.dst + outline_base,
-                ..*job
-            }),
+            frame
+                .outline_jobs
+                .iter()
+                .map(|job| SkinJob {
+                    dst: job.dst + outline_base,
+                    ..*job
+                })
+                .chain(frame.see_through_jobs.iter().map(|job| SkinJob {
+                    dst: job.dst + outline_base + frame.outline_vertices + frame.cutout_vertices(),
+                    ..*job
+                })),
             outline_out,
         );
     }

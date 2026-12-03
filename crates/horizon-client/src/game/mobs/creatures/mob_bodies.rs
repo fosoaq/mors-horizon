@@ -22,6 +22,7 @@ pub(super) struct Visit {
     pub is_player: bool,
     pub beam: Option<(f32, f32)>,
     pub outline: Option<u32>,
+    pub see_through: Option<u32>,
     pub invisible: bool,
     pub seen_invisible: bool,
     pub pass: invisible_pass::InvisibleMobPass,
@@ -93,6 +94,8 @@ impl Game<'_> {
             camera: true,
             rays: false,
         };
+        // Drawn again over everything (a mod's see-through entity): never culled as hidden.
+        let see_through = self.mob_see_through(mob);
         if beam.is_none() {
             let (lo, hi) =
                 horizon_client_gameplay::entity_occlusion::cull_box_with_dims(mob, alpha, w, h);
@@ -100,7 +103,11 @@ impl Game<'_> {
                 (lo - camera - glam::DVec3::splat(0.5)).as_vec3(),
                 (hi - camera + glam::DVec3::splat(0.5)).as_vec3(),
             );
-            sight = self.sight(lo, hi)?;
+            match self.sight(lo, hi) {
+                Some(seen) => sight = seen,
+                None if see_through.is_some() => {}
+                None => return None,
+            }
         }
         let outline = self.mob_outline(mob).filter(|_| sight.camera);
         // Entity.DATA_SHARED_FLAGS_ID invisible (the flag the invisibility
@@ -145,6 +152,7 @@ impl Game<'_> {
         let culling = if precheck
             && sight.camera
             && outline.is_none()
+            && see_through.is_none()
             && !is_player
             && mob.kind.id.starts_with("minecraft:")
             && (0..6).all(|slot| mob.extra.slot_stack(slot).is_none())
@@ -154,6 +162,7 @@ impl Game<'_> {
         } else if !precheck
             && sight.camera
             && outline.is_none()
+            && see_through.is_none()
             && !is_player
             && mob.kind.id.starts_with("minecraft:")
             && mob.extra.equipment.is_empty()
@@ -189,6 +198,7 @@ impl Game<'_> {
             is_player,
             beam,
             outline,
+            see_through,
             invisible,
             seen_invisible,
             pass,

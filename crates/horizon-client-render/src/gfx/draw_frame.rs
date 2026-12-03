@@ -1879,7 +1879,10 @@ impl Renderer {
         let outline_base = posed + self.entity_batch.combined.len() as u32;
         let outlined = skin.map_or(0, |s| s.outline_vertices);
         let cutouts = skin.map_or(0, |s| s.cutout_vertices());
-        let entity_vertices = u64::from(outline_base) + u64::from(outlined) + u64::from(cutouts);
+        // Entities drawn again over everything (`SkinFrame::see_through_since`), after them.
+        let seen_through_base = outline_base + outlined + cutouts;
+        let seen_through = skin.map_or(0, |s| s.see_through_vertices);
+        let entity_vertices = u64::from(seen_through_base) + u64::from(seen_through);
         if entity_vertices > self.entity_capacity {
             let capacity = entity_vertices.next_power_of_two();
             let size = capacity * std::mem::size_of::<Vertex>() as u64;
@@ -2249,6 +2252,7 @@ impl Renderer {
                 .max(weather_quads)
                 .max(frame.glowing.len() as u32 / 4)
                 .max(outlined / 4)
+                .max(seen_through / 4)
                 // Adjacent CPU and posed copies can use one texture run.
                 .max(dynamic_opaque_quads + cutouts / 4);
         if max_quads > self.index_quads {
@@ -2950,6 +2954,8 @@ impl Renderer {
                 additive_quads,
                 hand_quads,
                 see_through_quads,
+                seen_through_base,
+                seen_through,
                 see_through_after_pack,
                 hand_in_world,
                 outline_edges,
