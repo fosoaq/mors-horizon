@@ -436,6 +436,12 @@ impl CartLerp {
     }
 }
 
+/// `AbstractInterpolationHandler.interpolationSteps` for a living entity of type `kind`: its
+/// type's update interval. Its own function so a native mod can shorten the steps.
+fn interpolation_steps(kind: &str) -> i32 {
+    horizon_client::lan::tracking::settings(kind).1 as i32
+}
+
 /// `SteppedInterpolationHandler.doInterpolate`: `setPos` and finite `setRot`.
 fn place_interpolated(m: &mut Mob, at: PosRot) {
     m.position = Vec3::new(at.position[0], at.position[1], at.position[2]);
