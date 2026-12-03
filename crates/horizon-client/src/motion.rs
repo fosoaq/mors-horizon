@@ -746,6 +746,9 @@ impl MotionWorld<'_, '_, '_> {
             )),
         }
     }
+    /// The blocks, entities and world border this player's moves meet. Replaceable so a native
+    /// mod can leave the border out.
+    #[horizon_mod_api_macros::replaceable]
     fn movement_collisions(
         &self,
     ) -> crate::collisions::EntityCollisions<'_, SceneCollisions<'_, '_>> {
