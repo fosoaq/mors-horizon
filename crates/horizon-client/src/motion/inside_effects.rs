@@ -680,6 +680,7 @@ impl MotionWorld<'_, '_, '_> {
     /// `Player.makeStuckInBlock`: the next move is scaled by `multiplier`
     /// (and the fall forgotten) unless flying; the impulse context resets
     /// either way.
+    #[horizon_mod_api_macros::replaceable]
     pub(super) fn make_stuck_in_block(&mut self, multiplier: Vec3) {
         if !self.player.flying {
             self.player.fall_distance = 0.0;
@@ -713,6 +714,7 @@ impl MotionWorld<'_, '_, '_> {
     }
     /// `WebBlock.entityInside`: stuck at a quarter of the speed, half with
     /// the Weaving effect.
+    #[horizon_mod_api_macros::replaceable]
     pub(super) fn web_inside(&mut self) {
         let multiplier = if self.player.status.weaving {
             Vec3::new(0.5, 0.25, 0.5)

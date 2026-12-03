@@ -209,6 +209,17 @@ impl MotionWorld<'_, '_, '_> {
         movement: Vec3,
         max_step: f32,
     ) -> Result<Vec3> {
+        self.resolve_player_movement_with(movement, max_step, None)
+    }
+
+    /// [`Self::resolve_player_movement`], with every block shape passed through
+    /// [`self_block_shape`] when a `subject` is given.
+    pub(super) fn resolve_player_movement_with(
+        &mut self,
+        movement: Vec3,
+        max_step: f32,
+        subject: Option<ShapeSubject>,
+    ) -> Result<Vec3> {
         let bounds = self.player.bounds();
         if let Some(reads) = &mut self.player.collision_reads {
             // What `resolve_world_movement` scans at most: the sweep, and a step's raised box.
@@ -218,18 +229,30 @@ impl MotionWorld<'_, '_, '_> {
                 0.0,
             )));
         }
+        let request = MovementRequest {
+            entity: self.entity_identity(),
+            context: self.context(),
+            bounds,
+            movement,
+            max_step,
+            on_ground: self.player.ground.on_ground,
+            candidate_budget: 1_000_000,
+        };
+        if let Some(subject) = subject {
+            let mut world = SelfShapes {
+                world: self.movement_collisions(),
+                subject,
+            };
+            return Ok(collision_exclusions::resolve_world_movement(
+                &mut world,
+                &self.player.collision_exclusions,
+                request,
+            )?);
+        }
         Ok(collision_exclusions::resolve_world_movement(
             &mut self.movement_collisions(),
             &self.player.collision_exclusions,
-            MovementRequest {
-                entity: self.entity_identity(),
-                context: self.context(),
-                bounds,
-                movement,
-                max_step,
-                on_ground: self.player.ground.on_ground,
-                candidate_budget: 1_000_000,
-            },
+            request,
         )?)
     }
 

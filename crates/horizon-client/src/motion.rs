@@ -18,12 +18,14 @@ use horizon_world::{
     attribute_map::ValueKind,
     attributes::{Modifier, Operation, entity::Catalog, live::LiveAttributes},
     block_collision::BlockCollisionRegistry,
+    block_collision_scan::{BlockCollisionWorld, CollisionBlock},
     block_landing::BlockLandingRegistry,
     climbing::{self, ClimbingRegistry, ClimbingWorld},
     collision_context::{CollisionContext, CollisionEntity, CollisionItem},
     collision_exclusions,
     edge_backoff::{self, EdgeBackoffInput, EdgeBackoffWorld},
     entity_move::{self, CollisionFlags, EntityMoveWorld, MovementHistory, MoverType},
+    entity_obstruction::EntityIdentity,
     ground_support::{GroundState, find_supporting_block},
     living_air::{self, LivingAirWorld},
     living_fall::ImpulseContext,
@@ -40,7 +42,7 @@ use horizon_world::{
     movement_statistics::{self, MovementStat, MovementStatisticsWorld},
     movement_support::{self, MovementLocation},
     registry::{BlockStateId, BlockTableFile},
-    world_movement::MovementRequest,
+    world_movement::{EntityMovementWorld, MovementRequest},
     worldgen::tags::TagDefinitions,
 };
 pub use position_observer::*;
@@ -1197,6 +1199,148 @@ pub fn legacy_block_support_at(
         supporting_block,
         movement_support::LEGACY_SUPPORT_OFFSET,
     )
+}
+
+impl MotionWorld<'_, '_, '_> {
+    /// `Entity.noPhysics` for this player: a spectator moves through everything. Its own
+    /// function so a native mod can let the player through too.
+    #[horizon_mod_api_macros::replaceable]
+    pub fn self_no_physics(&self) -> bool {
+        self.player.spectator
+    }
+    /// `Entity.collide` for this player's own moves: the blocks, entities and border in the
+    /// way of `movement`, and the movement that is left. Its own function so a native mod can
+    /// change what the player collides with.
+    #[horizon_mod_api_macros::replaceable]
+    pub fn self_collide(&mut self, movement: Vec3) -> Result<Vec3> {
+        let max_step = self.player.attribute("minecraft:step_height")? as f32;
+        let subject = self.shape_subject();
+        self.resolve_player_movement_with(
+            movement,
+            max_step,
+            self_shapes_changed(&subject).then_some(subject),
+        )
+    }
+    /// What [`self_block_shape`] is told about the player moving.
+    fn shape_subject(&self) -> ShapeSubject {
+        ShapeSubject {
+            entity_id: self.player.entity_id,
+            client: matches!(
+                self.loop_context.side(),
+                horizon_world::native_load_context::LoopSide::Client
+            ),
+            position: self.player.position,
+            bounds: self.player.bounds(),
+            on_ground: self.player.ground.on_ground,
+            sneaking: self.player.shift_key_down,
+        }
+    }
+}
+
+/// The player whose own move meets a block ([`self_block_shape`]).
+#[derive(Clone, Copy, Debug)]
+pub struct ShapeSubject {
+    pub entity_id: i32,
+    /// The client's own prediction (false: a server moving its player).
+    pub client: bool,
+    pub position: Vec3,
+    pub bounds: Aabb,
+    pub on_ground: bool,
+    pub sneaking: bool,
+}
+
+/// Whether a native mod changes the shapes `subject`'s own moves meet this move: only then do
+/// they pass [`self_block_shape`], so an unchanged game pays one call a move.
+#[horizon_mod_api_macros::replaceable]
+pub fn self_shapes_changed(subject: &ShapeSubject) -> bool {
+    let _ = subject;
+    false
+}
+
+/// The collision shape of the block `state` at `p` as `subject`'s own move meets it (`shape`,
+/// the game's), while [`self_shapes_changed`] says so. A shape a mod gives stays inside the
+/// block's cell.
+#[horizon_mod_api_macros::replaceable]
+pub fn self_block_shape(
+    subject: &ShapeSubject,
+    state: BlockStateId,
+    p: BlockPos,
+    shape: VoxelShape,
+) -> VoxelShape {
+    let _ = (subject, state, p);
+    shape
+}
+
+/// The player's own collision world with every block shape passed through
+/// [`self_block_shape`]: blocks with no shape are asked too.
+struct SelfShapes<W> {
+    world: W,
+    subject: ShapeSubject,
+}
+
+impl<W: BlockCollisionWorld> BlockCollisionWorld for SelfShapes<W> {
+    type Error = W::Error;
+    type Chunk = W::Chunk;
+    fn collision_chunk(
+        &mut self,
+        p: horizon_core::position::ChunkPos,
+    ) -> std::result::Result<Option<Self::Chunk>, Self::Error> {
+        self.world.collision_chunk(p)
+    }
+    fn collision_block(
+        &mut self,
+        chunk: Self::Chunk,
+        p: BlockPos,
+    ) -> std::result::Result<CollisionBlock, Self::Error> {
+        let mut block = self.world.collision_block(chunk, p)?;
+        block.empty_shape = false;
+        Ok(block)
+    }
+    fn is_suffocating(
+        &mut self,
+        chunk: Self::Chunk,
+        block: CollisionBlock,
+        p: BlockPos,
+    ) -> std::result::Result<bool, Self::Error> {
+        self.world.is_suffocating(chunk, block, p)
+    }
+    fn context_shape(
+        &mut self,
+        block: CollisionBlock,
+        p: BlockPos,
+        context: &CollisionContext<'_>,
+    ) -> std::result::Result<VoxelShape, Self::Error> {
+        let shape = self.world.context_shape(block, p, context)?;
+        Ok(self_block_shape(&self.subject, block.state, p, shape))
+    }
+    fn may_reach_out(
+        &mut self,
+        chunk: Self::Chunk,
+        section_y: i32,
+    ) -> std::result::Result<bool, Self::Error> {
+        self.world.may_reach_out(chunk, section_y)
+    }
+    fn missing_chunks_stay_missing(&self) -> bool {
+        self.world.missing_chunks_stay_missing()
+    }
+}
+
+impl<W: EntityMovementWorld> EntityMovementWorld for SelfShapes<W> {
+    type Error = W::Error;
+    fn entity_collisions(
+        &mut self,
+        entity: EntityIdentity,
+        bounds: Aabb,
+    ) -> std::result::Result<Vec<VoxelShape>, Self::Error> {
+        self.world.entity_collisions(entity, bounds)
+    }
+    fn movement_border(
+        &mut self,
+        entity: EntityIdentity,
+        bounds: Aabb,
+    ) -> std::result::Result<Option<VoxelShape>, Self::Error> {
+        self.world.movement_border(entity, bounds)
+    }
 }
 
 /// `Entity.getOnPos(float)` with the movement table bound to this level.

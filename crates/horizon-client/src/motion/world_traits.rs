@@ -108,7 +108,7 @@ impl EdgeBackoffWorld for MotionWorld<'_, '_, '_> {
 impl EntityMoveWorld for MotionWorld<'_, '_, '_> {
     type Error = Box<dyn std::error::Error>;
     fn no_physics(&self) -> bool {
-        self.player.spectator
+        self.self_no_physics()
     }
     fn position(&self) -> Vec3 {
         self.player.position
@@ -173,8 +173,7 @@ impl EntityMoveWorld for MotionWorld<'_, '_, '_> {
         backed
     }
     fn collide(&mut self, movement: Vec3) -> Result<Vec3> {
-        let max_step = self.player.attribute("minecraft:step_height")? as f32;
-        self.resolve_player_movement(movement, max_step)
+        self.self_collide(movement)
     }
     fn movement_history(&mut self) -> &mut MovementHistory {
         &mut self.player.history
