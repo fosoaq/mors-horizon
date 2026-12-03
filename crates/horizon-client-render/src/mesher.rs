@@ -2528,6 +2528,20 @@ impl Mesher<'_> {
             }
         }
     }
+    /// Geometry a native mod adds for the blocks `hide_states` hid, such as faint faces where
+    /// they meet air: `unhidden` and `blocks` are the padded section (`pi` order) before and
+    /// after hiding, `origin` its lowest block (x, y, z). Nothing in the game. Called only while
+    /// a mod hides states.
+    #[horizon_mod_api_macros::replaceable]
+    fn hidden_geometry(
+        &self,
+        unhidden: &[u32],
+        blocks: &[u32],
+        origin: [i32; 3],
+        out: &mut SectionMesh,
+    ) {
+        let _ = (unhidden, blocks, origin, out);
+    }
     /// The meshing workers' path: `out`'s buffers and `scratch` are reused
     /// rather than allocated per section.
     pub fn mesh_reusing(
@@ -2608,6 +2622,8 @@ impl Mesher<'_> {
         }
         let own = scratch.own.get_or_insert_with(|| Box::new([0; 4096]));
         scratch.padded.fill(region, sy, own);
+        // What the hidden blocks were, for `hidden_geometry`: only while a mod hides any.
+        let unhidden = (!self.hidden_states.is_empty()).then(|| scratch.padded.blocks.clone());
         self.hide_states(&mut scratch.padded.blocks);
         let pad = &scratch.padded;
         solid_rows(pad, &self.tables.solid, &mut scratch.solid_rows);
@@ -2891,6 +2907,9 @@ impl Mesher<'_> {
                     }
                 }
             }
+        }
+        if let Some(unhidden) = &unhidden {
+            self.hidden_geometry(unhidden, &pad.blocks, [center.x, base_y, center.z], &mut out);
         }
         if !self.tables.section_geometry.is_empty() {
             mod_geometry::add(self, &mut tints, &mut out);
