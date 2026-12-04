@@ -1125,9 +1125,14 @@ impl Game<'_> {
             let min_offset_y = -lo.y + 0.0625;
             let bob = (age / 10.0 + item.bob_offset).sin() * 0.1 + 0.1;
             let spin = item_render::item_spin(age, item.bob_offset);
-            let pose = glam::Mat4::from_translation(pos.as_vec3())
-                * glam::Mat4::from_translation(glam::Vec3::new(0.0, bob + min_offset_y, 0.0))
-                * glam::Mat4::from_rotation_y(spin);
+            let pose = dropped_item_pose(
+                pos.as_vec3(),
+                bob,
+                min_offset_y,
+                spin,
+                hi.z - lo.z,
+                item.bob_offset,
+            );
             // `EntityRenderer.getPackedLightCoords`: an item entity is lit from
             // the block its light probe (its eye, 0.2125 up) is in, at 15 block
             // light while it burns. A pickup particle is not an entity and keeps
@@ -1237,6 +1242,26 @@ impl Game<'_> {
 fn item_despawn_in(age: i32, partial: f32) -> Option<f32> {
     (age != i16::MIN as i32).then(|| (6000.0 - (age as f32 + partial)).max(0.0))
 }
+
+/// Where a dropped item is drawn: at `pos` (camera-relative), `bob` plus `min_offset_y` up (its
+/// model's lowest point resting on the spot), turned `spin` about the vertical; `depth` is the
+/// model's thickness in blocks (a flat item is thin); `bob_offset` is the item's own random
+/// phase (`spin` is the age over 20 plus it). Replaceable so a native mod can lay the item down.
+#[horizon_mod_api_macros::replaceable]
+pub fn dropped_item_pose(
+    pos: glam::Vec3,
+    bob: f32,
+    min_offset_y: f32,
+    spin: f32,
+    depth: f32,
+    bob_offset: f32,
+) -> glam::Mat4 {
+    let _ = (depth, bob_offset);
+    glam::Mat4::from_translation(pos)
+        * glam::Mat4::from_translation(glam::Vec3::new(0.0, bob + min_offset_y, 0.0))
+        * glam::Mat4::from_rotation_y(spin)
+}
+
 /// `EntityRenderer.shouldRender`'s box for a dropped item, in camera space:
 /// `EntityRenderer.getBoundingBoxForCulling(entity, partialTick)` is
 /// `Entity.getInterpolatedBoundingBox(partialTick)` - the item's 0.25 box at
