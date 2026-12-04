@@ -5,7 +5,7 @@ use std::sync::Arc;
 /// The launcher's other signed-in accounts (`HORIZON_ACCOUNT_SESSIONS`: name, uuid and a session
 /// file each), for splitscreen players to sign in with: read at start beside `--session-file`
 /// (`read_now`), as the files go when read and are refused once a couple of minutes old.
-pub(super) fn accounts() -> Vec<Arc<AuthSession>> {
+pub(in crate::game) fn accounts() -> Vec<Arc<AuthSession>> {
     READ.get_or_init(read).0.clone()
 }
 
