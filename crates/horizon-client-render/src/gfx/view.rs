@@ -26,6 +26,7 @@ impl View {
     /// The flat-screen view: vanilla's camera rotation and a symmetric
     /// vertical field of view.
     pub fn screen(yaw: f32, pitch: f32, fov_degrees: f32, aspect: f32, far: f32) -> Self {
+        let aspect = crate::camera::world_aspect(aspect);
         Self {
             view: crate::camera::view_matrix(yaw, pitch),
             projection: super::world_projection(fov_degrees, aspect, far),
