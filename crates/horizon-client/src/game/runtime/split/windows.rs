@@ -711,6 +711,13 @@ pub(super) fn paced_surface(window1_shown: bool, surfaces: usize) -> usize {
     if window1_shown || surfaces < 2 { 0 } else { 1 }
 }
 
+/// The name a game window's title starts with ("Horizon", then the window's number and who plays
+/// in it). Replaceable so a native mod can put its own name there.
+#[horizon_mod_api_macros::replaceable]
+pub fn window_brand() -> String {
+    "Horizon".to_owned()
+}
+
 #[cfg(test)]
 mod paced_tests {
     use super::paced_surface;

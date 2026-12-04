@@ -53,7 +53,7 @@ pub(super) fn window_title() -> String {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone()
-        .unwrap_or_else(|| "Horizon".to_owned())
+        .unwrap_or_else(super::split::windows::window_brand)
 }
 
 #[cfg(test)]
