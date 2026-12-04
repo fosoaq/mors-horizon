@@ -1077,6 +1077,14 @@ pub fn spinning_effect_matrix(intensity: f32, angle_degrees: f32) -> glam::Mat4 
         * glam::Mat4::from_axis_angle(axis, -angle)
 }
 
+/// The width over height the world is drawn with: the window's `aspect`, as vanilla draws it.
+/// Replaceable so a native mod can stretch the picture; the frustum and the shaders' view rays
+/// follow it, and the HUD and the first-person hand keep the window's.
+#[horizon_mod_api_macros::replaceable]
+pub fn world_aspect(aspect: f32) -> f32 {
+    aspect
+}
+
 #[cfg(test)]
 mod tests {
     /// A roll in front of the view is `view_matrix_rolled`'s (NeoForge's `Camera.setRotation`
