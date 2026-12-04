@@ -1405,7 +1405,9 @@ fn receive_play(
             ) {
                 Ok(p) => p,
                 Err(err) => {
-                    if id == horizon_protocol::ids::play::clientbound::CUSTOM_PAYLOAD {
+                    if id == horizon_protocol::ids::play::clientbound::CUSTOM_PAYLOAD
+                        && !survive_refused_payload(&err.to_string())
+                    {
                         return Err(Reason::plain(format!("custom play payload refused: {err}")));
                     }
                     let name = horizon_protocol::ids::name(
@@ -5156,4 +5158,13 @@ mod tests {
         assert_eq!(login(true), Reached::LoggedIn);
         std::fs::remove_dir_all(root).unwrap();
     }
+}
+
+/// Whether to carry on when a custom play payload does not decode (`reason` says why): `false`, the
+/// default, ends the connection as vanilla does; a native mod answering `true` drops the packet
+/// and keeps playing, as for any other undecodable packet.
+#[horizon_mod_api_macros::replaceable]
+pub fn survive_refused_payload(reason: &str) -> bool {
+    let _ = reason;
+    false
 }

@@ -637,6 +637,13 @@ pub struct TextField {
     /// `getMessage`: what the narrator calls the box.
     pub message: String,
 }
+/// The text a text field shows for its `value` (the value itself stays what is sent). It must have
+/// as many characters as `value`, as the cursor and the selection are counted in them. Replaceable
+/// so a native mod can hide a password typed after `/login`.
+#[horizon_mod_api_macros::replaceable]
+pub fn shown_value(value: &str) -> String {
+    value.to_owned()
+}
 fn chars(s: &str) -> usize {
     s.chars().count()
 }
@@ -913,7 +920,7 @@ impl TextField {
         ];
         crate::widgets::target_as(rect, crate::widgets::Kind::Field);
         crate::widgets::narratable(|| {
-            crate::widgets::Narratable::edit_box(self.message.clone(), self.value.clone(), rect)
+            crate::widgets::Narratable::edit_box(self.message.clone(), shown_value(&self.value), rect)
                 .focused(self.focused)
         });
         if self.bordered {
@@ -925,8 +932,10 @@ impl TextField {
             sprite(out, s, self.x, self.y, self.width, self.height);
         }
         let color = self.text_color;
-        let len = chars(&self.value);
-        let rest = sub(&self.value, self.display, len);
+        // What the box shows: its value, or (a native mod's answer) stars of the same length.
+        let shown_value = shown_value(&self.value);
+        let len = chars(&shown_value);
+        let rest = sub(&shown_value, self.display, len);
         let shown_len = m.plain(&rest, self.inner_width(), false);
         let displayed = sub(&rest, 0, shown_len);
         let rel_cursor = self.cursor as isize - self.display as isize;
