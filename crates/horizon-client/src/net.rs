@@ -1120,3 +1120,12 @@ fn brand() -> Vec<u8> {
 
 #[cfg(test)]
 mod tests;
+
+/// Whether to carry on when a custom play payload does not decode (`reason` says why): `false`, the
+/// default, ends the connection as vanilla does; a native mod answering `true` drops the packet
+/// and keeps playing, as for any other undecodable packet.
+#[horizon_mod_api_macros::replaceable]
+pub fn survive_refused_payload(reason: &str) -> bool {
+    let _ = reason;
+    false
+}

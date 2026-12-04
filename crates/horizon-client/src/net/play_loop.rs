@@ -374,7 +374,9 @@ pub(super) fn receive_play(
                         );
                         play::Clientbound::PlayerPosition(pos)
                     } else {
-                        if id == horizon_protocol::ids::play::clientbound::CUSTOM_PAYLOAD {
+                        if id == horizon_protocol::ids::play::clientbound::CUSTOM_PAYLOAD
+                            && !super::survive_refused_payload(&err.to_string())
+                        {
                             return Err(Reason::exception(
                                 format!("custom play payload refused: {err}"),
                                 err.to_string(),
