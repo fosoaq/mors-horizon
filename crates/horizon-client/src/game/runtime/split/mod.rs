@@ -53,7 +53,7 @@ use winit::{
 
 mod frames;
 mod hud;
-pub(super) mod launcher;
+pub(in crate::game) mod launcher;
 mod owners;
 mod pads;
 mod players;
