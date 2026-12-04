@@ -93,7 +93,11 @@ impl Options {
     /// The name to join servers with: the one given, else the offline name kept
     /// next to options.txt (created on first use).
     pub(super) fn player_name(&self) -> String {
-        let name = self.player_name.clone().unwrap_or_else(|| {
+        // An account a mod switched to (`auth::switch_to`, `auth::go_offline`) names the player.
+        let switched = horizon_client::auth::current()
+            .map(|s| s.name.clone())
+            .or_else(horizon_client::auth::offline_name);
+        let name = switched.or_else(|| self.player_name.clone()).unwrap_or_else(|| {
             std::env::current_dir().map_or_else(
                 |_| horizon_client::offline_name::generate(0),
                 |_| {

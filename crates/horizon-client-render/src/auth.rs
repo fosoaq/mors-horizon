@@ -5,7 +5,7 @@
 //! process's memory: it is never logged, printed or written anywhere.
 use std::{
     path::Path,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex},
     time::{Duration, SystemTime},
 };
 
@@ -123,14 +123,39 @@ impl AuthSession {
     }
 }
 
-static CURRENT: OnceLock<Arc<AuthSession>> = OnceLock::new();
+static CURRENT: std::sync::RwLock<Option<Arc<AuthSession>>> = std::sync::RwLock::new(None);
+/// The name offline play uses once an account was left (see [`go_offline`]).
+static OFFLINE_NAME: Mutex<Option<String>> = Mutex::new(None);
 
-/// The account this game was started with (set once at start).
+/// The account this game was started with.
 pub fn set_current(session: AuthSession) {
-    let _ = CURRENT.set(Arc::new(session));
+    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::new(session));
 }
 pub fn current() -> Option<Arc<AuthSession>> {
-    CURRENT.get().cloned()
+    CURRENT.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Play as another signed-in account from now on (a mod's account switcher): the next join
+/// uses it, and its chat keys are fetched.
+pub fn switch_to(session: AuthSession) {
+    *OFFLINE_NAME.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    set_current(session);
+    prepare_chat_keys(true);
+}
+
+/// Leave the signed-in account and play under `name` (an offline-mode server takes any name;
+/// an online-mode one refuses it). The next join uses it.
+pub fn go_offline(name: &str) {
+    *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = None;
+    *OFFLINE_NAME.lock().unwrap_or_else(|e| e.into_inner()) = Some(name.to_owned());
+}
+
+/// The name [`go_offline`] set, while no account is signed in.
+pub fn offline_name() -> Option<String> {
+    if current().is_some() {
+        return None;
+    }
+    OFFLINE_NAME.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// Why joining a server through the session service failed, like the
