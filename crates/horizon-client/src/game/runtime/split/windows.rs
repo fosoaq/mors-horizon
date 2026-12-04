@@ -465,9 +465,9 @@ impl<'a> Split<'a> {
             n => format!(" - Window {n}"),
         };
         if self.players() > 1 && !who.is_empty() {
-            format!("Horizon{name} · {}", who.join(", "))
+            format!("{}{name} · {}", window_brand(), who.join(", "))
         } else {
-            format!("Horizon{name}")
+            format!("{}{name}", window_brand())
         }
     }
 
@@ -687,6 +687,13 @@ pub(super) fn presents(offscreen: bool) -> bool {
 /// can block or be throttled).
 pub(super) fn paced_surface(window1_shown: bool, surfaces: usize) -> usize {
     if window1_shown || surfaces < 2 { 0 } else { 1 }
+}
+
+/// The name a game window's title starts with ("Horizon", then the window's number and who plays
+/// in it). Replaceable so a native mod can put its own name there.
+#[horizon_mod_api_macros::replaceable]
+pub fn window_brand() -> String {
+    "Horizon".to_owned()
 }
 
 #[cfg(test)]
