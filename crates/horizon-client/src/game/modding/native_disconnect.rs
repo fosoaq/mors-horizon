@@ -26,6 +26,12 @@ impl Game<'_> {
         Ok(())
     }
 
+    /// A native mod asks to leave the world, as the pause menu's Disconnect or Save and Quit does, at the end of this frame (Baritone's `disconnectOnArrival`).
+    /// `false` with no world joined, or while the world is already closing.
+    pub(in crate::game) fn native_leave_world(&mut self) -> bool {
+        self.disconnect(None).is_ok()
+    }
+
     /// What follows the frame's render: the cursor icon, a mod's replay open, close or seek
     /// (`native_replay_requests`), then a mod's `disconnect` (below).
     pub(in crate::game) fn native_frame_end(&mut self) -> Result<()> {

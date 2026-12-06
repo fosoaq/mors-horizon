@@ -383,6 +383,11 @@ impl Game<'_> {
         }
         self.streaming.reload_sections(&mut self.world);
     }
+
+    /// A native mod rebuilds every chunk the way F3+A does (`LevelRenderer.allChanged`): Baritone's `render` command, "fix glitched chunks".
+    pub(in crate::game) fn native_reload_chunks(&mut self) {
+        self.all_sections_changed();
+    }
 }
 
 /// `Options.getEffectiveRenderDistance`: a reported server view distance caps
