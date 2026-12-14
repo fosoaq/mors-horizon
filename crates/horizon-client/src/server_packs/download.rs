@@ -22,6 +22,14 @@ const MAX_KEPT: usize = 20;
 /// and then goes silent would otherwise hold the pack screen forever.
 const NET_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
+/// The proxy server pack downloads go through (`socks5://user:password@host:port`,
+/// `socks4://…`, `http://…`), when a native mod names one; `None`, the default, downloads directly.
+/// One that cannot be used fails the download.
+#[horizon_mod_api_macros::replaceable]
+pub fn download_proxy() -> Option<String> {
+    None
+}
+
 /// `createDownloadHeaders`: who is downloading, with which game.
 pub fn headers(name: &str, uuid: u128) -> Vec<(&'static str, String)> {
     use horizon_core::version::{RESOURCE_PACK_FORMAT, VANILLA_VERSION, VERSION_ID};
@@ -234,11 +242,14 @@ fn download_file_within(
             })
             .map_err(|e| format!("Failed to remove existing file {}: {e}", target.display()))?;
     }
-    let mut call = ureq::AgentBuilder::new()
+    let mut agent = ureq::AgentBuilder::new()
         .timeout_connect(timeout)
-        .timeout_read(timeout)
-        .build()
-        .get(&request.url);
+        .timeout_read(timeout);
+    if let Some(proxy) = download_proxy() {
+        let proxy = ureq::Proxy::new(proxy).map_err(|e| format!("Unusable proxy: {e}"))?;
+        agent = agent.proxy(proxy);
+    }
+    let mut call = agent.build().get(&request.url);
     for (name, value) in headers {
         call = call.set(name, value);
     }
