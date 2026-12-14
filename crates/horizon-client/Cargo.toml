@@ -92,8 +92,9 @@ gilrs = { version = "0.11", optional = true }
 # The DualSense's rumble, adaptive triggers and lights, and an Xbox One pad's impulse triggers,
 # over HID (gilrs only reads them).
 horizon-dualsense = { path = "../horizon-dualsense", optional = true }
-# HTTPS to the Minecraft services (online-mode session join).
-ureq = { version = "2", default-features = false, features = ["tls"] }
+# HTTPS to the Minecraft services (online-mode session join), and server pack downloads, which a
+# native mod may send through a proxy.
+ureq = { version = "2", default-features = false, features = ["tls", "socks-proxy"] }
 tungstenite = { version = "0.30", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # `LevelStorageAccess.estimateDiskSpace`: usable disk space, without unsafe code on Windows.
 fs4 = { version = "1.1.0", default-features = false, features = ["sync"] }
