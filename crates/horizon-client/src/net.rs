@@ -1008,15 +1008,41 @@ fn connect_tcp(
     read_timeout: Duration,
 ) -> Result<(Connection, String, u16), String> {
     let (c, host, port) = if relayed {
-        Connection::connect(host, port, Duration::from_secs(10)).map(|c| (c, host.to_owned(), port))
+        Connection::connect(host, port, Duration::from_secs(10))
+            .map(|c| (c, host.to_owned(), port))
+            .map_err(|e| e.to_string())?
     } else {
-        Connection::connect_server_with_address(host, port, Duration::from_secs(10))
-    }
-    .map_err(|e| e.to_string())?;
+        open_server(host, port, Duration::from_secs(10))?
+    };
     c.reader
         .set_read_timeout(Some(read_timeout))
         .map_err(|e| e.to_string())?;
     Ok((c, host, port))
+}
+
+/// A connection to a server and the host and port its handshake names: [`dial_server`]'s when a
+/// native mod makes it, else vanilla's, through the SRV redirect.
+fn open_server(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+) -> Result<(Connection, String, u16), String> {
+    dial_server(host, port, timeout).unwrap_or_else(|| {
+        Connection::connect_server_with_address(host, port, timeout).map_err(|e| e.to_string())
+    })
+}
+
+/// The connection to `host:port` when a native mod makes it itself (through a proxy), for joins and
+/// status pings alike; `None`, the default, connects as vanilla does. An error is final: there is no
+/// direct attempt behind it.
+#[horizon_mod_api_macros::replaceable]
+pub fn dial_server(
+    host: &str,
+    port: u16,
+    timeout: Duration,
+) -> Option<Result<(Connection, String, u16), String>> {
+    let _ = (host, port, timeout);
+    None
 }
 
 /// Whether joining servers of older releases is on (roadmap `older-servers`): on by default;
@@ -2198,7 +2224,7 @@ pub fn load_language(resources: &std::path::Path) -> Language {
 pub fn ping(address: &str, timeout: Duration) -> Result<(serde_json::Value, u128), String> {
     use horizon_protocol::packets::status;
     let (host, port) = parse_address(address).ok_or("Invalid address")?;
-    let mut c = Connection::connect_server(&host, port, timeout).map_err(|e| e.to_string())?;
+    let (mut c, _, _) = open_server(&host, port, timeout)?;
     c.reader
         .set_read_timeout(Some(timeout))
         .map_err(|e| e.to_string())?;
@@ -2286,7 +2312,7 @@ fn legacy_ping_request(host: &str, port: u16) -> Vec<u8> {
 /// the status handshake with the pre-1.7 ping.
 pub fn ping_legacy(address: &str, timeout: Duration) -> Result<LegacyStatus, String> {
     let (host, port) = parse_address(address).ok_or("Invalid address")?;
-    let mut c = Connection::connect_server(&host, port, timeout).map_err(|e| e.to_string())?;
+    let (mut c, _, _) = open_server(&host, port, timeout)?;
     c.reader
         .set_read_timeout(Some(timeout))
         .map_err(|e| e.to_string())?;
