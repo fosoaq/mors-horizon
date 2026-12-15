@@ -22,6 +22,7 @@ horizon-client-input = { path = "../horizon-client-input" }
 horizon-controllers = { path = "../horizon-controllers" }
 horizon-splitscreen = { path = "../horizon-splitscreen" }
 horizon-command = { path = "../horizon-command" }
+horizon-addresses = { path = "../horizon-addresses" }
 horizon-core = { path = "../horizon-core" }
 horizon-hdr = { path = "../horizon-hdr" }
 horizon-items = { path = "../horizon-items" }
@@ -69,7 +70,7 @@ sha2 = "0.10.9"
 smallvec = { version = "1", features = ["const_new"] }
 symphonia = { version = "0.5", default-features = false, features = ["ogg", "vorbis"] }
 unicode-bidi = "0.3.18"
-ureq = { version = "2", default-features = false, features = ["tls"] }
+ureq = { version = "2", default-features = false, features = ["tls", "socks-proxy"] }
 wgpu = { version = "31.0.1", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "naga-ir"] }
 zip = { version = "9.1.3", default-features = false, features = ["deflate"] }
 

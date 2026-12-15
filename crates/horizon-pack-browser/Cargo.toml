@@ -12,7 +12,7 @@ horizon-modrinth = { path = "../horizon-modrinth" }
 horizon-platform = { path = "../horizon-platform" }
 serde_json = "1"
 sha1 = "0.10"
-ureq = { version = "2", default-features = false, features = ["tls"] }
+ureq = { version = "2", default-features = false, features = ["tls", "socks-proxy"] }
 
 [lints]
 workspace = true

@@ -61,7 +61,7 @@ fn fetch_text(at: &str) -> Result<String, String> {
         let file = fs::File::open(at).map_err(|e| format!("{at}: {e}"))?;
         return index::read_index_text(file).map_err(|e| format!("{at}: {e}"));
     }
-    let response = ureq::get(at)
+    let response = horizon_client_render::auth::outgoing(ureq::AgentBuilder::new()).build().get(at)
         .set("User-Agent", AGENT)
         .call()
         .map_err(|e| match e {
@@ -266,7 +266,7 @@ pub fn download(url: &str, max: u64) -> Result<Vec<u8>, String> {
     if !url.starts_with("https://") {
         return Err(format!("{url} is not an https address"));
     }
-    let response = ureq::get(url)
+    let response = horizon_client_render::auth::outgoing(ureq::AgentBuilder::new()).build().get(url)
         .set("User-Agent", AGENT)
         .call()
         .map_err(|e| e.to_string())?;

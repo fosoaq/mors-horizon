@@ -50,6 +50,16 @@ mod image_decode;
 mod renderer;
 mod text;
 
+/// Whether the GUI's text has vanilla's shadow (text in the world keeps its own): a native mod
+/// with a look of its own turns it off for the screens it restyles.
+static TEXT_SHADOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn set_text_shadows(on: bool) {
+    TEXT_SHADOWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+pub(super) fn text_shadows() -> bool {
+    TEXT_SHADOWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub use atlas::{MISSING_SPRITE, dump_atlas};
 use atlas::{
     PackedImage, animation_of, bitmap_font_textures, first_frame, gui_sprite_fits_atlas,

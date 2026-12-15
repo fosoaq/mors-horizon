@@ -5,7 +5,7 @@
 //! process's memory: it is never logged, printed or written anywhere.
 use std::{
     path::Path,
-    sync::{Arc, Mutex, OnceLock, TryLockError},
+    sync::{Arc, Mutex, TryLockError},
     time::{Duration, Instant, SystemTime},
 };
 
@@ -318,27 +318,44 @@ pub fn discovery_url() -> String {
 /// so requests to other hosts cannot stretch it.
 const POOL_LIFE: Duration = Duration::from_secs(60);
 
+pub use horizon_addresses::outgoing::set_proxy;
+
+/// `builder` going through the proxy a native mod named (`horizon_addresses::outgoing`), if any. One
+/// that cannot be read becomes an address nothing answers at: the request fails.
+pub fn outgoing(builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let Some(address) = proxy() else {
+        return builder;
+    };
+    match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => builder.proxy(proxy),
+        Err(_) => builder.timeout(Duration::ZERO),
+    }
+}
+
 /// An agent every request of one kind goes through, so connections (and their TLS handshakes)
-/// are reused. A new one takes its place each [`POOL_LIFE`].
-pub(crate) struct SharedAgent(Mutex<Option<(ureq::Agent, Instant)>>);
+/// are reused. A new one takes its place each [`POOL_LIFE`] or when the outgoing proxy changes.
+pub(crate) struct SharedAgent(Mutex<Option<(ureq::Agent, Instant, Option<String>)>>);
 impl SharedAgent {
     pub(crate) const fn new() -> Self {
         Self(Mutex::new(None))
     }
     /// The agent, made with `user_agent` and up to `idle` connections kept for each host.
     pub(crate) fn get(&self, user_agent: &str, idle: usize) -> ureq::Agent {
+        let proxy = horizon_addresses::outgoing::proxy();
         let mut shared = self.0.lock().unwrap();
-        if let Some((agent, made)) = shared.as_ref()
+        if let Some((agent, made, cached_proxy)) = shared.as_ref()
             && made.elapsed() < POOL_LIFE
+            && *cached_proxy == proxy
         {
             return agent.clone();
         }
-        let agent = ureq::AgentBuilder::new()
+        let agent = outgoing(ureq::AgentBuilder::new())
             .timeout(Duration::from_secs(15))
             .max_idle_connections_per_host(idle)
             .user_agent(user_agent)
             .build();
-        *shared = Some((agent.clone(), Instant::now()));
+        *shared = Some((agent.clone(), Instant::now(), proxy));
         agent
     }
 }

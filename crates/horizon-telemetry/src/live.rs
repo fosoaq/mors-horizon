@@ -126,7 +126,7 @@ pub fn fetch(endpoint: &str) -> Result<Count, String> {
 
 #[cfg(feature = "live")]
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    crate::outgoing(ureq::AgentBuilder::new())
         .timeout(Duration::from_secs(5))
         .build()
 }

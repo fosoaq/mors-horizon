@@ -288,6 +288,7 @@ impl HudBatch {
         world: bool,
         outline: Option<(u32, [f32; 2])>,
     ) {
+        let shadow = shadow && (world || super::text_shadows());
         let font = &atlas.font;
         self.patches.extend(font.take_patches());
         let white = font.white();

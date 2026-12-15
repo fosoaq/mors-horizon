@@ -28,14 +28,28 @@ const PACK_TIMEOUT: Duration = Duration::from_secs(900);
 const MAX_JSON_BYTES: usize = 16 << 20;
 
 /// ureq checks HTTPS on every redirect. The request deadline covers the response body too.
-static CLIENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
-    ureq::AgentBuilder::new()
+fn build_client(builder: ureq::AgentBuilder) -> ureq::Agent {
+    builder
         .user_agent(AGENT)
         .https_only(true)
         .timeout_connect(Duration::from_secs(15))
         .timeout(LOOKUP_TIMEOUT)
         .build()
-});
+}
+
+static CLIENT: LazyLock<ureq::Agent> = LazyLock::new(|| build_client(ureq::AgentBuilder::new()));
+
+fn client() -> ureq::Agent {
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let Some(address) = proxy() else {
+        return CLIENT.clone();
+    };
+    let builder = match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => ureq::AgentBuilder::new().proxy(proxy),
+        Err(_) => ureq::AgentBuilder::new().timeout(Duration::ZERO),
+    };
+    build_client(builder)
+}
 
 /// Hits one search asks for. The list shows them all; Modrinth's own cap is 100.
 pub const LIMIT: usize = 20;
@@ -220,7 +234,7 @@ fn get_text(url: &str) -> Result<String, String> {
 
 /// The text at `url`, `None` when there is nothing there (404).
 fn get_found(url: &str) -> Result<Option<String>, String> {
-    match CLIENT.get(url).call() {
+    match client().get(url).call() {
         Ok(response) => read_text(response.into_reader(), url, MAX_JSON_BYTES).map(Some),
         Err(ureq::Error::Status(404, _)) => Ok(None),
         Err(e) => Err(e.to_string()),
@@ -229,7 +243,7 @@ fn get_found(url: &str) -> Result<Option<String>, String> {
 
 fn get_bytes(url: &str, max: usize, timeout: Duration) -> Result<Vec<u8>, String> {
     https_only(url)?;
-    let response = CLIENT
+    let response = client()
         .get(url)
         .timeout(timeout)
         .call()

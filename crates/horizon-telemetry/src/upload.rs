@@ -56,7 +56,9 @@ fn save(home: &Path, state: &State) {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(TIMEOUT).build()
+    crate::outgoing(ureq::AgentBuilder::new())
+        .timeout(TIMEOUT)
+        .build()
 }
 
 /// Keeps batches and "Delete my data" apart, in this process and others, until the file it gives
