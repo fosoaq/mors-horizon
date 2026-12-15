@@ -142,9 +142,9 @@ impl StartupMenu {
         additional_data: Arc<[Arc<horizon_client::datapack::DataPack>]>,
         splashes: &str,
     ) {
-        horizon_client::ui::load_metadata(
-            &horizon_assets::resource_source::ResourceSource::directory(root.to_path_buf()),
-        );
+        // The GUI sprites' scaling is read from the merged source (a pack's `gui.scaling`), not
+        // the bare prepared root.
+        horizon_client::ui::load_metadata(&source);
         self.source = Some(source);
         horizon_client::lang::set(self.load_language(&settings.language));
         self.root = root;
