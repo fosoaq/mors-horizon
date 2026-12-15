@@ -401,10 +401,20 @@ struct TrueType {
     /// `codepoint_ids()` and `font.glyph_id()` map a character to different IDs.
     overrides: Box<[(char, ab_glyph::GlyphId)]>,
     /// FT_Set_Pixel_Sizes: `size * oversample` pixels to the em.
-    scale: ab_glyph::PxScale,
-    oversample: f32,
+    scale: std::cell::Cell<ab_glyph::PxScale>,
+    oversample: std::cell::Cell<f32>,
     /// FT_Set_Transform's delta, in oversampled pixels (y down).
-    shift: (f32, f32),
+    shift: std::cell::Cell<(f32, f32)>,
+    /// What `retarget` rebuilds the three above from: the json's size and shift, and
+    /// ab_glyph's height over the em.
+    size: f32,
+    base_shift: (f32, f32),
+    height_per_em: f32,
+    /// The json's own `oversample`, which holds unless `pixel_grid` is set.
+    base_oversample: f32,
+    /// `"pixel_grid": true` (not vanilla): the oversample follows the GUI's pixels per
+    /// GUI pixel, so glyphs are rasterized at screen size and advances are whole screen pixels.
+    pixel_grid: bool,
 }
 enum Provider {
     Space(HashMap<char, f32>),
@@ -1070,18 +1080,25 @@ fn load_true_type(source: &ResourceSource, p: &serde_json::Value) -> Option<True
         .map_or(0, |i| i + 1);
     canonical.truncate(used_len);
     overrides.sort_unstable_by_key(|(c, _)| *c);
-    let pixels_per_em = (size * oversample).round();
+    let pixel_grid = p["pixel_grid"].as_bool().unwrap_or(false);
     // ab_glyph scales by the font's height; FreeType by its em.
     let units = font.units_per_em().unwrap_or(1000.0);
-    let scale = ab_glyph::PxScale::from(pixels_per_em * font.height_unscaled() / units);
-    Some(TrueType {
+    let height_per_em = font.height_unscaled() / units;
+    let tt = TrueType {
         font,
         canonical: canonical.into_boxed_slice(),
         overrides: overrides.into_boxed_slice(),
-        scale,
-        oversample,
-        shift: (shift.0 * oversample, shift.1 * oversample),
-    })
+        scale: std::cell::Cell::new(ab_glyph::PxScale::from(1.0)),
+        oversample: std::cell::Cell::new(oversample),
+        shift: std::cell::Cell::new((0.0, 0.0)),
+        size,
+        base_shift: shift,
+        height_per_em,
+        base_oversample: oversample,
+        pixel_grid,
+    };
+    tt.retarget(None);
+    Some(tt)
 }
 /// Result of checking a TrueType glyph's scaled outline against the atlas bounds.
 enum TrueTypeOutline {
@@ -1093,6 +1110,20 @@ enum TrueTypeOutline {
     Oversized,
 }
 impl TrueType {
+    /// Sets the rasterizing scale: the json's oversample, or with `pixel_grid` the screen
+    /// pixels per GUI pixel in `grid`. Returns whether it changed.
+    fn retarget(&self, grid: Option<f32>) -> bool {
+        let os = match grid {
+            Some(g) if self.pixel_grid => g.max(1.0),
+            _ => self.base_oversample,
+        };
+        let before = self.oversample.get();
+        let pixels_per_em = (self.size * os).round();
+        self.scale.set(ab_glyph::PxScale::from(pixels_per_em * self.height_per_em));
+        self.oversample.set(os);
+        self.shift.set((self.base_shift.0 * os, self.base_shift.1 * os));
+        (before - os).abs() > f32::EPSILON
+    }
     #[inline]
     fn glyph_id(&self, c: char) -> Option<ab_glyph::GlyphId> {
         if !self.overrides.is_empty()
@@ -1107,14 +1138,14 @@ impl TrueType {
     /// The advance in GUI pixels: hinted FreeType advances are whole
     /// oversampled pixels.
     fn advance(&self, id: ab_glyph::GlyphId) -> f32 {
-        self.font.as_scaled(self.scale).h_advance(id).round() / self.oversample
+        self.font.as_scaled(self.scale.get()).h_advance(id).round() / self.oversample.get()
     }
     /// Checks whether `id`'s scaled outline fits within `max` atlas pixels without
     /// allocating raster pixels. Shared by `glyph` (via `Font::resolve`) and
     /// `Font::provider_advance` so oversized glyphs fall through identically in both.
     fn outline_for_atlas(&self, id: ab_glyph::GlyphId, max: (u32, u32)) -> TrueTypeOutline {
-        let glyph =
-            id.with_scale_and_position(self.scale, ab_glyph::point(self.shift.0, self.shift.1));
+        let shift = self.shift.get();
+        let glyph = id.with_scale_and_position(self.scale.get(), ab_glyph::point(shift.0, shift.1));
         let Some(outline) = self.font.outline_glyph(glyph) else {
             return TrueTypeOutline::Empty;
         };
@@ -1169,7 +1200,7 @@ impl TrueType {
             let i = (y * w + x) as usize * components;
             rgba[i..i + components].fill(v);
         });
-        let os = self.oversample;
+        let os = self.oversample.get();
         // GlyphBitmap: bitmap_left / bitmap_top over the oversampling, and
         // top = 7 - bearingTop.
         let (left, top) = (bounds.min.x / os, 7.0 + bounds.min.y / os);
@@ -1536,6 +1567,25 @@ impl Font {
             })
             .collect()
     }
+    /// Screen pixels per GUI pixel, for TrueType providers with `pixel_grid`: their glyphs are
+    /// rasterized at screen size from now on (the cache is forgotten when it changed).
+    pub fn set_pixel_grid(&self, grid: f32) {
+        let mut changed = false;
+        {
+            let mut cache = self.cache.borrow_mut();
+            for (_, set) in &mut cache.sets {
+                for p in &set.providers {
+                    if let Provider::TrueType(_, tt) = p {
+                        changed |= tt.retarget(Some(grid));
+                    }
+                }
+            }
+        }
+        if changed {
+            self.reset_cache();
+        }
+    }
+
     /// Forget rasterized glyphs (after changing font options).
     pub fn reset_cache(&self) {
         self.reset_native_cache();
