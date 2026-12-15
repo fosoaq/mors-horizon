@@ -111,9 +111,7 @@ impl StartupMenu {
         additional_data: Arc<[Arc<horizon_client::datapack::DataPack>]>,
         splashes: &str,
     ) {
-        horizon_client::ui::load_metadata(
-            &horizon_assets::resource_source::ResourceSource::directory(root.to_path_buf()),
-        );
+        // The GUI sprites' scaling is read from the merged source before the bundle is published.
         horizon_client::lang::set(horizon_client::lang::Language::load(
             &[&horizon_assets::resource_source::ResourceSource::directory(
                 root.clone(),

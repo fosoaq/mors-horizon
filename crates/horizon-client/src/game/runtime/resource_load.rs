@@ -638,7 +638,14 @@ pub(super) fn load_resources(
                     )
                 })
             });
-            let ui = load_ui(resolved.source()).map(|ui| offer(ui, &root));
+            let ui = load_ui(resolved.source()).map(|ui| {
+                // The menu draws with the packs' `gui.scaling` too: read from the merged
+                // source, not the bare prepared root, or a pack's nine-slice buttons stretch.
+                if menu {
+                    horizon_client::ui::load_metadata(resolved.source());
+                }
+                offer(ui, &root)
+            });
             (ui, core.join())
         });
         let failure = match (ui, core) {
