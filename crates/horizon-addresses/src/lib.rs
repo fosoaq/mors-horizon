@@ -119,3 +119,24 @@ pub const HORIZON_MIXINS_SOURCE: &str =
 /// whose `sdk.json` names their build; a release's tag and file follow. `HORIZON_SDK_BASE`
 /// overrides it.
 pub const SDK_RELEASES: &str = "https://github.com/horizon-rust/horizon/releases/download";
+
+/// The proxy the game's own requests go through, when a native mod names one. Connections to game
+/// servers have their own replaceable functions.
+pub mod outgoing {
+    use std::sync::RwLock;
+
+    static PROXY: RwLock<Option<String>> = RwLock::new(None);
+
+    /// `socks5://name:password@host:port` or `http://...`; none: direct. An address that cannot
+    /// be used fails every request: none goes out directly instead.
+    pub fn set_proxy(address: Option<String>) {
+        *PROXY.write().unwrap_or_else(|e| e.into_inner()) = address;
+    }
+
+    pub fn proxy() -> Option<String> {
+        PROXY.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// An address nothing answers at, for a proxy address that cannot be read.
+    pub const NOWHERE: &str = "http://127.0.0.1:1";
+}

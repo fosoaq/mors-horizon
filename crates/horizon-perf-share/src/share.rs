@@ -56,11 +56,17 @@ struct ErrorDetail {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let builder = ureq::AgentBuilder::new()
         .user_agent("Horizon/0.1")
-        .timeout(Duration::from_secs(60))
-        .redirects(0)
-        .build()
+        .redirects(0);
+    let Some(address) = proxy() else {
+        return builder.timeout(Duration::from_secs(60)).build();
+    };
+    match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => builder.timeout(Duration::from_secs(60)).proxy(proxy).build(),
+        Err(_) => builder.timeout(Duration::ZERO).build(),
+    }
 }
 
 /// Why a pin failed: the upload is gone from the server (expired or deleted), or anything else.

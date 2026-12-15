@@ -2529,6 +2529,16 @@ fn clip_quad(q: [HudVertex; 6], [x0, y0, x1, y1]: [f32; 4], out: &mut Vec<HudVer
     out.extend([0, 1, 2, 0, 2, 3].map(|i| c[i]));
 }
 
+/// Whether the GUI's text has vanilla's shadow (text in the world keeps its own): a native mod
+/// with a look of its own turns it off for the screens it restyles.
+static TEXT_SHADOWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+pub fn set_text_shadows(on: bool) {
+    TEXT_SHADOWS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+fn text_shadows() -> bool {
+    TEXT_SHADOWS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl HudBatch {
     /// Window.calculateScale: the largest scale keeping >= 320x240 GUI pixels,
     /// capped by the GUI Scale option (0 = auto).
@@ -3517,6 +3527,7 @@ impl HudBatch {
         world: bool,
         outline: Option<(u32, [f32; 2])>,
     ) {
+        let shadow = shadow && (world || text_shadows());
         let font = &atlas.font;
         self.patches.extend(font.take_patches());
         let white = font.white();
