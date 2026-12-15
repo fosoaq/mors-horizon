@@ -8605,6 +8605,15 @@ impl Game<'_> {
             self.gui.atlas.pack_pixels();
             self.pack.render.pixels.pack();
         }
+        // Mors' fonts: TrueType glyphs rasterized at the screen's own pixels, so strokes and
+        // advances sit on whole pixels (a no-op unless the GUI scale or a font changed).
+        if let Some(renderer) = &self.renderer {
+            let gui = Self::gui_metrics(
+                [renderer.config.width, renderer.config.height],
+                self.settings.gui_scale_inputs(),
+            );
+            self.gui.atlas.font.set_pixel_grid(gui.scale);
+        }
         // Before any text of this frame: a full glyph region starts over.
         self.gui.atlas.font.begin_frame();
         if self.clock.still() {
