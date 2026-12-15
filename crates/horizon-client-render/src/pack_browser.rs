@@ -470,7 +470,9 @@ fn https_only(url: &str) -> Result<(), String> {
 }
 
 fn get_text(url: &str) -> Result<String, String> {
-    ureq::get(url)
+    crate::auth::outgoing(ureq::AgentBuilder::new())
+        .build()
+        .get(url)
         .set("User-Agent", AGENT)
         .call()
         .map_err(|e| e.to_string())?
@@ -481,7 +483,9 @@ fn get_text(url: &str) -> Result<String, String> {
 fn get_bytes(url: &str, max: usize) -> Result<Vec<u8>, String> {
     use std::io::Read;
     https_only(url)?;
-    let response = ureq::get(url)
+    let response = crate::auth::outgoing(ureq::AgentBuilder::new())
+        .build()
+        .get(url)
         .set("User-Agent", AGENT)
         .call()
         .map_err(|e| e.to_string())?;

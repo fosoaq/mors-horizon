@@ -224,8 +224,23 @@ pub fn discovery_url() -> String {
         .unwrap_or_else(|| DEFAULT_DISCOVERY.to_owned())
 }
 
+pub use horizon_addresses::outgoing::set_proxy;
+
+/// `builder` going through the proxy a native mod named (`horizon_addresses::outgoing`), if any. One
+/// that cannot be read becomes an address nothing answers at: the request fails.
+pub fn outgoing(builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let Some(address) = proxy() else {
+        return builder;
+    };
+    match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => builder.proxy(proxy),
+        Err(_) => builder.timeout(Duration::ZERO),
+    }
+}
+
 pub(crate) fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    outgoing(ureq::AgentBuilder::new())
         .timeout(Duration::from_secs(15))
         .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
         .build()

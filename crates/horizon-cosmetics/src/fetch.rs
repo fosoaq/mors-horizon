@@ -490,8 +490,10 @@ fn item(
 
 /// The service over HTTPS.
 pub struct Http {
-    agent: ureq::Agent,
+    /// Not for a request itself: `agent()` is, it knows the proxy.
+    direct: ureq::Agent,
     base: String,
+    user_agent: String,
 }
 
 /// Answers are small; anything longer is refused.
@@ -501,16 +503,27 @@ impl Http {
     /// `base` without a trailing slash, e.g. `https://cosmetics.example`.
     pub fn new(base: &str, user_agent: &str) -> Self {
         Self {
-            agent: ureq::AgentBuilder::new()
+            direct: ureq::AgentBuilder::new()
                 .timeout(Duration::from_secs(10))
                 .user_agent(user_agent)
                 .build(),
             base: base.trim_end_matches('/').to_owned(),
+            user_agent: user_agent.to_owned(),
         }
     }
 
-    pub(crate) fn agent(&self) -> &ureq::Agent {
-        &self.agent
+    /// The agent for one request: the kept one, or, while a native mod names a proxy, one going
+    /// through it (the proxy may change while this lives).
+    pub(crate) fn agent(&self) -> ureq::Agent {
+        use horizon_addresses::outgoing::{NOWHERE, proxy};
+        let Some(address) = proxy() else {
+            return self.direct.clone();
+        };
+        let builder = ureq::AgentBuilder::new().user_agent(&self.user_agent);
+        match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+            Ok(proxy) => builder.timeout(Duration::from_secs(10)).proxy(proxy).build(),
+            Err(_) => builder.timeout(Duration::ZERO).build(),
+        }
     }
 
     pub(crate) fn base(&self) -> &str {
@@ -540,7 +553,7 @@ impl Transport for Http {
     fn post(&self, path: &str, body: &[u8]) -> Result<Vec<u8>, String> {
         let url = format!("{}{path}", self.base);
         Self::read(
-            self.agent
+            self.agent()
                 .post(&url)
                 .set("Content-Type", "application/json")
                 .send_bytes(body),
@@ -548,7 +561,7 @@ impl Transport for Http {
     }
 
     fn get(&self, path: &str) -> Result<Vec<u8>, String> {
-        Self::read(self.agent.get(&format!("{}{path}", self.base)).call())
+        Self::read(self.agent().get(&format!("{}{path}", self.base)).call())
     }
 }
 
@@ -628,3 +641,30 @@ impl Transport for Local {
 #[cfg(test)]
 #[path = "fetch_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod proxy_tests {
+    use super::*;
+
+    /// A proxy nothing answers at fails both requests, though the server itself is there.
+    #[test]
+    fn a_named_proxy_is_never_gone_round() {
+        use std::io::{Read as _, Write as _};
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for s in server.incoming().flatten() {
+                let mut s = s;
+                let _ = s.read(&mut [0; 2048]);
+                let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}");
+            }
+        });
+        let http = Http::new(&base, "test");
+        assert!(Transport::get(&http, "/a").is_ok());
+        horizon_addresses::outgoing::set_proxy(Some(horizon_addresses::outgoing::NOWHERE.into()));
+        let (got, posted) = (Transport::get(&http, "/a").is_ok(), Transport::post(&http, "/a", b"{}").is_ok());
+        horizon_addresses::outgoing::set_proxy(None);
+        assert!(!got && !posted);
+    }
+}
+

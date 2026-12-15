@@ -1543,7 +1543,7 @@ impl SkinSlots {
 /// uses https): the body of a 2xx answer, 16 MiB at most, after redirects.
 fn http_get(url: &str) -> Option<Vec<u8>> {
     use std::io::Read;
-    let response = ureq::AgentBuilder::new()
+    let response = crate::auth::outgoing(ureq::AgentBuilder::new())
         .timeout(std::time::Duration::from_secs(15))
         .user_agent("Java")
         .build()

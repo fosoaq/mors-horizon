@@ -68,10 +68,22 @@ impl fmt::Display for NoAnswer {
     }
 }
 
+/// `builder` going through the proxy a client's native mod named, if any (a server has none).
+fn outgoing(builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let Some(address) = proxy() else {
+        return builder;
+    };
+    match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => builder.proxy(proxy),
+        Err(_) => builder.timeout(Duration::ZERO),
+    }
+}
+
 /// find_by_name, telling an account that doesn't exist (`Ok(None)`: the endpoint's 404, or 204)
 /// from services that didn't answer (`Err`).
 pub fn look_up_by_name(discovery: &str, name: &str) -> Result<Option<NameAndId>, NoAnswer> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = outgoing(ureq::AgentBuilder::new())
         .timeout(Duration::from_secs(15))
         .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
         .build();
@@ -122,7 +134,7 @@ pub fn look_up_by_name_patiently(
 /// Finding a player by id on the session service, as the management protocol does for a player given by
 /// id that the user cache doesn't know: the `session` / `getProfileById` endpoint, or None.
 pub fn find_by_id(discovery: &str, id: u128) -> Option<NameAndId> {
-    let agent = ureq::AgentBuilder::new()
+    let agent = outgoing(ureq::AgentBuilder::new())
         .timeout(Duration::from_secs(15))
         .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
         .build();
@@ -147,7 +159,7 @@ pub fn find_by_id(discovery: &str, id: u128) -> Option<NameAndId> {
 /// line vanilla logs, after which it has no keys.
 pub fn fetch_profile_key_keys(discovery: &str) -> Result<Vec<RsaPublicKey>, &'static str> {
     const FAILED: &str = "Failed to request Minecraft Services public key";
-    let agent = ureq::AgentBuilder::new()
+    let agent = outgoing(ureq::AgentBuilder::new())
         .timeout(Duration::from_secs(15))
         .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
         .build();

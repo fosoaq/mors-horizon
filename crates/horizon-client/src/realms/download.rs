@@ -169,7 +169,7 @@ pub fn download_world(
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new()
+    horizon_client_render::auth::outgoing(ureq::AgentBuilder::new())
         .timeout_connect(CONNECT_TIMEOUT)
         .timeout_read(READ_TIMEOUT)
         .user_agent(&format!("Java/{}", horizon_core::version::JAVA_VERSION))

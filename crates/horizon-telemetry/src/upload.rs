@@ -55,7 +55,9 @@ fn save(home: &Path, state: &State) {
 }
 
 fn agent() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(TIMEOUT).build()
+    crate::outgoing(ureq::AgentBuilder::new())
+        .timeout(TIMEOUT)
+        .build()
 }
 
 /// Sends what the player allows to `endpoint` (`https://host`, without a trailing slash).

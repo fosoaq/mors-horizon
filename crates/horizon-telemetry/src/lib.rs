@@ -113,6 +113,19 @@ pub(crate) mod test_home {
     }
 }
 
+/// `builder` going through the proxy a native mod named, if any.
+#[cfg(any(feature = "live", feature = "upload"))]
+pub(crate) fn outgoing(builder: ureq::AgentBuilder) -> ureq::AgentBuilder {
+    use horizon_addresses::outgoing::{NOWHERE, proxy};
+    let Some(address) = proxy() else {
+        return builder;
+    };
+    match ureq::Proxy::new(address).or_else(|_| ureq::Proxy::new(NOWHERE)) {
+        Ok(proxy) => builder.proxy(proxy),
+        Err(_) => builder.timeout(std::time::Duration::ZERO),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

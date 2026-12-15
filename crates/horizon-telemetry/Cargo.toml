@@ -17,7 +17,7 @@ ruzstd = "0.9"
 # The random install ID and outbox file names.
 getrandom = "0.3"
 # Sending, for the launcher (and the game's "I'm playing" ping); the ingest server builds without it.
-ureq = { version = "2", default-features = false, features = ["tls"], optional = true }
+ureq = { version = "2", default-features = false, features = ["tls", "socks-proxy"], optional = true }
 
 [features]
 default = ["upload", "live"]

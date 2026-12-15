@@ -1201,7 +1201,7 @@ impl RealmsClient {
     }
 
     fn request(&self, method: &str, url: &str, read_timeout: Duration) -> ureq::Request {
-        let agent = ureq::AgentBuilder::new()
+        let agent = horizon_client_render::auth::outgoing(ureq::AgentBuilder::new())
             .timeout_connect(CONNECT_TIMEOUT)
             .timeout_read(read_timeout)
             .user_agent(&user_agent())
@@ -1711,7 +1711,7 @@ impl RealmsClient {
                 written,
                 cancel,
             };
-            let agent = ureq::AgentBuilder::new()
+            let agent = horizon_client_render::auth::outgoing(ureq::AgentBuilder::new())
                 .timeout_connect(Duration::from_secs(15))
                 .timeout(Duration::from_secs(600))
                 // A redirect must not carry the upload cookie to another host.

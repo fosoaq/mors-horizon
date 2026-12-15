@@ -229,14 +229,13 @@ pub fn send_report(request: &AbuseReportRequest) -> Result<(), String> {
 /// 2xx from the endpoint counts. The agent carries `auth::agent`'s timeout
 /// and user agent with its own redirect count.
 fn submit_report(url: &str, bearer: &str, body: &str) -> Result<(), String> {
-    static AGENT: std::sync::LazyLock<ureq::Agent> = std::sync::LazyLock::new(|| {
-        ureq::AgentBuilder::new()
-            .redirects(0)
-            .timeout(Duration::from_secs(15))
-            .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
-            .build()
-    });
-    match AGENT
+    // Built for each report: the proxy may have changed since the last one.
+    let agent = crate::auth::outgoing(ureq::AgentBuilder::new())
+        .redirects(0)
+        .timeout(Duration::from_secs(15))
+        .user_agent(&format!("Horizon/{}", horizon_core::release::VERSION))
+        .build();
+    match agent
         .post(url)
         .set("Authorization", &format!("Bearer {bearer}"))
         .set("Content-Type", "application/json; charset=utf-8")
