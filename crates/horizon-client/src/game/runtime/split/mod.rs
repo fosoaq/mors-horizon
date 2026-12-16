@@ -61,6 +61,7 @@ mod setup;
 mod windows;
 
 pub(super) use hud::Hud;
+pub(super) use windows::window_brand;
 use hud::*;
 use windows::*;
 
@@ -135,6 +136,8 @@ pub(super) struct Split<'a> {
     /// Whether Window 1 is shown (hidden while nobody plays in it): set once per change, since
     /// Wayland can't say whether a window is visible.
     window1_shown: bool,
+    /// The last title written to Window 1 while playing solo, so `set_title` only runs on changes.
+    solo_title: String,
     /// Where each numbered window was when it closed, to open there again (this session).
     window_rects: std::collections::HashMap<u8, (LogicalPosition<f64>, LogicalSize<f64>)>,
     /// The monitors with their names, left to right, and the one Window 1 is on: read while
@@ -198,6 +201,7 @@ impl<'a> Split<'a> {
             order: Vec::new(),
             setup_seats: Vec::new(),
             window1_shown: true,
+            solo_title: String::new(),
             window_rects: Default::default(),
             screens: Vec::new(),
             main_screen: None,
@@ -445,6 +449,7 @@ impl<'a> Split<'a> {
         let window = main.window.clone();
         window.set_visible(windows::window_shown(true, self.offscreen));
         self.window1_shown = true;
+        self.solo_title.clear();
         self.host.window = Some(window.clone());
         let old = self.host.renderer.take().ok_or("no renderer")?;
         old.take_back(main.compositor);
@@ -800,6 +805,13 @@ impl ApplicationHandler for Split<'_> {
             log::warn!("Horizon: splitscreen could not switch back: {e}");
         }
         if self.surfaces.is_empty() {
+            let title = window_brand();
+            if self.solo_title != title
+                && let Some(window) = &self.host.window
+            {
+                window.set_title(&title);
+                self.solo_title = title;
+            }
             self.sync_setup();
             if !on {
                 self.stop_routing();

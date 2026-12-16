@@ -568,7 +568,7 @@ impl<'a> Split<'a> {
                             }
                         }
                     }
-                    .with_title("Horizon")
+                    .with_title(window_brand())
                 }
             };
             let made = event_loop
