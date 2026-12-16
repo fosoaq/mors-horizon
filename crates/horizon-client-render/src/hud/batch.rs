@@ -170,6 +170,7 @@ impl HudBatch {
             text_blocks: Vec::new(),
             item_pictures: Vec::new(),
             blur_at: 0,
+            frost: Vec::new(),
             inline_profiles: Vec::new(),
             stock_hotbar_origin: None,
             dynamic_commands: Vec::new(),
@@ -200,6 +201,7 @@ impl HudBatch {
         self.text_blocks.clear();
         self.item_pictures.clear();
         self.blur_at = 0;
+        self.frost.clear();
         self.inline_profiles.clear();
         self.stock_hotbar_origin = None;
         self.dynamic_commands.clear();

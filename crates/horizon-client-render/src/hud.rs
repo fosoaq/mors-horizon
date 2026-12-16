@@ -464,6 +464,17 @@ impl Placement {
     }
 }
 
+/// A rounded rectangle whose backdrop is blurred before the HUD is drawn over it
+/// (frosted glass): GUI px, like the vertices. Drawn in order, under all of the HUD.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frost {
+    /// `x, y, width, height`.
+    pub rect: [f32; 4],
+    pub radius: f32,
+    /// How much of the blurred picture covers the sharp one, 0 to 1.
+    pub alpha: f32,
+}
+
 /// One frame of overlay geometry in GUI pixels.
 pub struct HudBatch {
     /// Where [`HudBatch::draw_transformed`] is putting what is being drawn.
@@ -491,6 +502,8 @@ pub struct HudBatch {
     pub(crate) text_blocks: Vec<[u8; 256]>,
     /// Screen's first vertex: the preceding HUD is part of its blurred background.
     pub blur_at: u32,
+    /// Where the world behind the HUD is blurred this frame.
+    pub frost: Vec<Frost>,
     /// Player object profiles encountered while painting text this frame.
     pub inline_profiles: Vec<std::sync::Arc<serde_json::Value>>,
     /// The stock HUD's hotbar origin while that layer is drawing and in its post hooks.

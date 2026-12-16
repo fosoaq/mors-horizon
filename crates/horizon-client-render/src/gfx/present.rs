@@ -949,6 +949,27 @@ impl Renderer {
             }
         }
         let blur_at = menu_blur.map_or(0, |_| frame.hud.blur_at);
+        // The frosted plates' backdrop: the picture so far, blurred, only where they are. Not
+        // over HDR's own HUD layer, which holds no picture to blur.
+        if !frame.hud.frost.is_empty()
+            && self.config.usage.contains(wgpu::TextureUsages::COPY_SRC)
+            && self.hdr.as_ref().and_then(|h| h.hud()).is_none()
+        {
+            let format = self.output.frame.overlay_format;
+            let device = &self.device;
+            self.hud_frost
+                .get_or_insert_with(|| crate::hud_frost::HudFrost::new(device, format))
+                .draw(
+                    device,
+                    &self.queue,
+                    encoder,
+                    target_texture,
+                    view_target,
+                    [self.config.width, self.config.height],
+                    &frame.hud.frost,
+                    frame.hud.scale,
+                );
+        }
         let surfaces = HudSurfaces {
             hud: frame.hud,
             hud_target,

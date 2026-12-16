@@ -86,6 +86,7 @@ pub mod logging;
 pub mod low_latency;
 pub mod mark_sprite;
 pub mod menu_blur;
+mod hud_frost;
 pub mod menu_style;
 pub mod mesher;
 pub mod minimap;

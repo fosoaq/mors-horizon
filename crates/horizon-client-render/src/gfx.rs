@@ -1848,6 +1848,8 @@ pub struct Renderer {
     /// Vanilla's menu background blur, made on first use.
     menu_blur: Option<crate::menu_blur::MenuBlur>,
     region_blur: Option<crate::menu_blur::MenuBlur>,
+    /// The blur behind the HUD's frosted plates, made on first use.
+    hud_frost: Option<crate::hud_frost::HudFrost>,
     /// `post_effect` chains, made on first use.
     post_effects: Option<crate::post_chain::PostEffects>,
     /// Where a screenshot's frame is drawn when the swapchain cannot be read back.
@@ -2758,6 +2760,7 @@ impl Renderer {
             hud: entities.hud,
             menu_blur: None,
             region_blur: None,
+            hud_frost: None,
             post_effects: None,
             readback: readback::Readback::default(),
             info,
