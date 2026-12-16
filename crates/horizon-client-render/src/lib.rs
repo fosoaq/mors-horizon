@@ -80,6 +80,7 @@ pub mod lod;
 pub mod logging;
 pub mod mark_sprite;
 pub mod menu_blur;
+mod hud_frost;
 pub mod menu_style;
 pub mod mesher;
 pub mod minimap;

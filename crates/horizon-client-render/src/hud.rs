@@ -2007,6 +2007,17 @@ impl HudGlyphScratch {
     }
 }
 
+/// A rounded rectangle whose backdrop is blurred before the HUD is drawn over it
+/// (frosted glass): GUI px, like the vertices. Drawn in order, under all of the HUD.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Frost {
+    /// `x, y, width, height`.
+    pub rect: [f32; 4],
+    pub radius: f32,
+    /// How much of the blurred picture covers the sharp one, 0 to 1.
+    pub alpha: f32,
+}
+
 /// One frame of overlay geometry in GUI pixels.
 pub struct HudBatch {
     pub pictures: Vec<Arc<pictures::Picture>>,
@@ -2030,6 +2041,8 @@ pub struct HudBatch {
     pub game_time: f32,
     /// Screen's first vertex: the preceding HUD is part of its blurred background.
     pub blur_at: u32,
+    /// Where the world behind the HUD is blurred this frame.
+    pub frost: Vec<Frost>,
     /// Player object profiles encountered while painting text this frame.
     pub inline_profiles: Vec<std::sync::Arc<serde_json::Value>>,
     /// The stock HUD's hotbar origin while that layer is drawing and in its post hooks.
@@ -2292,6 +2305,7 @@ impl HudBatch {
             glint_colour: 0,
             game_time: 0.0,
             blur_at: 0,
+            frost: Vec::new(),
             inline_profiles: Vec::new(),
             stock_hotbar_origin: None,
         }
@@ -2318,6 +2332,7 @@ impl HudBatch {
         self.glint_colour = 0;
         self.game_time = 0.0;
         self.blur_at = 0;
+        self.frost.clear();
         self.inline_profiles.clear();
         self.stock_hotbar_origin = None;
     }
@@ -7330,6 +7345,7 @@ texture=wide",
                 height: height as f32,
                 patches: Vec::new(),
                 blends: Vec::new(),
+                frost: Vec::new(),
                 next_scene_pass: 0,
                 end_portal: EndPortalFill::default(),
                 glint_alpha: 0.75,
@@ -7381,6 +7397,7 @@ texture=wide",
             glint_colour: 0,
             game_time: 0.0,
             blur_at: 0,
+            frost: Vec::new(),
             inline_profiles: Vec::new(),
             stock_hotbar_origin: None,
         };
