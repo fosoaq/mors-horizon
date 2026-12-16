@@ -126,9 +126,10 @@ impl ApplicationHandler for Missing {
         } else {
             None
         };
-        let attributes =
-            horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"))
-                .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
+        let attributes = horizon_client::window::with_icon(
+            Window::default_attributes().with_title(split::window_brand()),
+        )
+        .with_inner_size(winit::dpi::LogicalSize::new(1040.0, 700.0));
         let create = || -> Result<Arc<Window>> {
             #[cfg(target_os = "android")]
             if let Some(window) = &previous_window {

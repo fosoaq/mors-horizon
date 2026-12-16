@@ -187,7 +187,9 @@ fn create_window(
     offscreen: bool,
 ) -> Result<Arc<Window>> {
     let attributes =
-        horizon_client::window::with_icon(Window::default_attributes().with_title("Horizon"));
+        horizon_client::window::with_icon(
+            Window::default_attributes().with_title(split::window_brand()),
+        );
     // Wayland names the window by its app id, which the horizon.desktop entry matches.
     #[cfg(target_os = "linux")]
     let attributes = winit::platform::wayland::WindowAttributesExtWayland::with_name(
