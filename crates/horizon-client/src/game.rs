@@ -1672,6 +1672,8 @@ struct Game<'a> {
     native_world_request: Option<native_world_request::Request>,
     /// The built-in screen a mod asked the title to open on its next frame.
     native_title_request: Option<native_title_request::PendingTitleRequest>,
+    /// How far, in chunks, a native mod's client-only columns reach (0 when it shows none).
+    client_only_reach: i32,
     /// Armor slots: head, chest, legs, feet.
     armor: [Option<ItemStack>; 4],
     /// The off hand (Inventory slot 40, saved as slot 150; menu slot 564 here).
@@ -9582,7 +9584,8 @@ impl Game<'_> {
             shadow_scene_revision: (self.world.revision, self.world.chunks.membership_revision()),
             shadow_cache: self.settings.horizon.shadow_cache,
             distance,
-            detail_distance: (self.streaming.radius * 16) as f32,
+            // The sections of the client-only columns a mod shows (`client_only_reach`) draw as the near ones do.
+            detail_distance: (self.streaming.radius.max(self.client_only_reach) * 16) as f32,
             world_warp,
             depth_far,
             underwater,
@@ -12029,6 +12032,7 @@ impl<'a> Game<'a> {
             title: None,
             native_world_request: None,
             native_title_request: None,
+            client_only_reach: 0,
             armor: [None, None, None, None],
             offhand: None,
             equipment: Default::default(),

@@ -24,6 +24,10 @@ fn oit_alpha_vertex(position: vec3<f32>, uv: vec2<f32>, layer: u32,
         let block = max(f32(light.y), dynamic_block_light(pos));
         alpha = sample_lightmap(f32(light.x) / 16.0, block / 16.0).a;
     }
+    // A client-only column's vertex (`terrain_vertex`): the block light byte is its alpha.
+    if light.x == 255u {
+        alpha = f32(light.y) / 255.0;
+    }
     const CHUNK_FULLY_VISIBLE_RANGE: f32 = 16.0;
     let vis = instance_visibility(w);
     var visibility = 1.0;

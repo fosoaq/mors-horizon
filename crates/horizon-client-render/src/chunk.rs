@@ -1009,6 +1009,10 @@ pub struct Chunk {
     /// The chunk came in holding a `dynamic_light` state and its cells are not asked yet: no light
     /// job reads it until they are (`streaming::light_region_ready`).
     pub dynamic_pending: bool,
+    /// 0 for a column a server (or this world) made; 1..=255 for a client-only column a native
+    /// mod shows (cached chunks), where it is the alpha its blocks draw with (255: opaque). Such
+    /// a column is never sent anywhere and a server's column replaces it whole (`Chunk::client_only_column`).
+    pub client_only: u8,
 }
 impl Chunk {
     /// Sets the block entities of a save snapshot with the store revision of
@@ -1133,7 +1137,37 @@ impl Chunk {
             entities: Vec::new(),
             dynamic_emission: Default::default(),
             dynamic_pending: false,
+            client_only: 0,
         }
+    }
+    /// A column a native mod shows on the client only: `sections[i]` holds the 4,096 block states of
+    /// the section `i` of `layout` in [`index`] order, or nothing for air, and `alpha` (1..=255) is
+    /// how opaque it draws. Lit by the sky everywhere.
+    pub fn client_only_column(
+        x: i32,
+        z: i32,
+        layout: ColumnLayout,
+        sections: &[Vec<u32>],
+        alpha: u8,
+    ) -> Self {
+        let mut built: Vec<Section> = (0..layout.sections())
+            .map(|i| match sections.get(i) {
+                Some(states) if states.len() == 4096 => {
+                    let mut values = [0u32; 4096];
+                    values.copy_from_slice(states);
+                    Section {
+                        blocks: Section::from_blocks(&values),
+                        ..Section::default()
+                    }
+                }
+                _ => Section::default(),
+            })
+            .collect();
+        let mut chunk = Self::from_sections(x, z, layout, &mut built);
+        chunk.lit = true;
+        chunk.light_loaded = true;
+        chunk.client_only = alpha.max(1);
+        chunk
     }
     /// The [`Self::dynamic_emission`] key of the cell at `y` (chunk-local `x`, `z`):
     /// `section << 12 | y << 8 | z << 4 | x`; `None` outside the column.

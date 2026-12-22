@@ -359,6 +359,45 @@ mod vertex_tests {
 mod section_mesh_tests {
     use super::*;
 
+    /// A client-only column (`Chunk::client_only`) draws every quad translucent at its alpha, without the bit
+    /// that would hand its alpha to a mod's faded blocks.
+    #[test]
+    fn a_client_only_mesh_is_translucent_at_its_alpha() {
+        let mut mesh = SectionMesh::default();
+        let quad = |layer, color| [TerrainVertex::new([0.0; 3], [0.0; 2], layer, color, 0xF0F0); 4];
+        mesh.solid.extend(quad(OPAQUE_LAYER | 3, 0xFF80_4020));
+        mesh.translucent.extend(quad(5, 0xC010_2030));
+        mesh.packed.push([1; 6]);
+        mesh.fade_client_only(128);
+        assert!(mesh.solid.is_empty());
+        assert!(mesh.packed.is_empty());
+        assert_eq!(mesh.translucent.len(), 8);
+        let [water, stone] = [&mesh.translucent[..4], &mesh.translucent[4..]];
+        let ghost = CLIENT_ONLY_SKY | 128 << 8;
+        assert!(
+            water
+                .iter()
+                .all(|v| v.layer == 5 && v.color == 0xC010_2030 && v.light == ghost)
+        );
+        assert!(
+            stone
+                .iter()
+                .all(|v| v.layer == 3 && v.color == 0xFF80_4020 && v.light == ghost)
+        );
+        // opaque: still solid, lit the same way
+        let mut opaque = SectionMesh::default();
+        opaque.solid.extend(quad(OPAQUE_LAYER | 3, 0xFF80_4020));
+        opaque.fade_client_only(255);
+        assert_eq!(opaque.solid.len(), 4);
+        assert!(opaque.translucent.is_empty());
+        assert!(
+            opaque
+                .solid
+                .iter()
+                .all(|v| v.layer == OPAQUE_LAYER | 3 && v.light == CLIENT_ONLY_SKY | 255 << 8)
+        );
+    }
+
     #[test]
     fn compute_bounds_empty_solid_and_translucent() {
         let mut mesh = SectionMesh::default();
@@ -670,6 +709,53 @@ impl SectionMesh {
         if !self.sprite_layers.contains(&layer) {
             self.sprite_layers.push(layer);
         }
+    }
+    /// A client-only column's section (`Chunk::client_only`): every quad in the translucent pass
+    /// drawn at `alpha`/255 (the vertex light says so: `CLIENT_ONLY_SKY`), nothing for block
+    /// entities or light colours.
+    /// 255 leaves it a solid mesh (lit the same way).
+    pub fn fade_client_only(&mut self, alpha: u8) {
+        self.block_entities.clear();
+        self.lights.clear();
+        if alpha == u8::MAX {
+            // Solid, but lit as the faint ones are: the cached blocks have no light of their own.
+            // No tints: the compact layout has no room for that light.
+            self.solid_tints.clear();
+            for v in self.solid.iter_mut().chain(&mut self.translucent) {
+                v.light = CLIENT_ONLY_SKY | u16::from(alpha) << 8;
+            }
+            return;
+        }
+        let solid_quads = self.solid.len() / 4;
+        let translucent_quads = self.translucent.len() / 4;
+        if !self.translucent_sources.is_empty() || !self.solid_sources.is_empty() {
+            self.translucent_sources
+                .resize(translucent_quads, TerrainSource::default());
+            self.solid_sources
+                .resize(solid_quads, TerrainSource::default());
+            self.translucent_sources.append(&mut self.solid_sources);
+        }
+        if !self.translucent_looks.is_empty() || !self.solid_looks.is_empty() {
+            self.translucent_looks
+                .resize(translucent_quads, QuadLook::default());
+            self.solid_looks.resize(solid_quads, QuadLook::default());
+            self.translucent_looks.append(&mut self.solid_looks);
+        }
+        self.translucent.append(&mut self.solid);
+        // `sort_solid` already laid the solid quads out for the renderer to draw as opaque.
+        self.solid_tints.clear();
+        self.packed.clear();
+        self.packed_far = false;
+        self.meshlets.clear();
+        self.sides = Sides::default();
+        for v in &mut self.translucent {
+            // `OPAQUE_LAYER` in the translucent pass means a mod's faded block (`terrain_fade`).
+            v.layer &= !OPAQUE_LAYER;
+            // The colour's alpha byte holds the HDR tier and the fluid and emission marks, so the
+            // alpha travels in the light (`terrain.wgsl`'s `terrain_vertex`).
+            v.light = CLIENT_ONLY_SKY | u16::from(alpha) << 8;
+        }
+        self.bounds = self.compute_bounds();
     }
     /// Finish the compact layer list after meshing has emitted all faces.
     pub fn finish_sprite_layers(&mut self) {
@@ -2009,6 +2095,10 @@ mod opaque_ice_tests;
 mod reuse_tests;
 #[cfg(test)]
 mod tint_tests;
+/// A terrain vertex whose sky light byte is this (a real one is at most 240) belongs to a
+/// client-only column drawn translucent: its block light byte is the alpha. `terrain.wgsl`'s
+/// `terrain_vertex` reads it.
+pub const CLIENT_ONLY_SKY: u16 = 0xFF;
 /// Set on a terrain vertex's sprite layer when its texture alpha must be ignored.
 pub const OPAQUE_LAYER: u16 = 1 << 15;
 /// `TerrainVertex::color`'s alpha byte, stored inverted so the usual 0xFF means nothing: bits
@@ -2671,6 +2761,20 @@ impl Mesher<'_> {
     /// The meshing workers' path: `out`'s buffers and `scratch` are reused
     /// rather than allocated per section.
     pub fn mesh_reusing(
+        &mut self,
+        region: &[[Option<&Chunk>; 3]; 3],
+        sy: i32,
+        out: SectionMesh,
+        scratch: &mut MeshScratch,
+    ) -> SectionMesh {
+        let alpha = region[1][1].map_or(0, |c| c.client_only);
+        let mut out = self.mesh_section_reusing(region, sy, out, scratch);
+        if alpha != 0 {
+            out.fade_client_only(alpha);
+        }
+        out
+    }
+    fn mesh_section_reusing(
         &mut self,
         region: &[[Option<&Chunk>; 3]; 3],
         sy: i32,

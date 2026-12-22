@@ -1168,7 +1168,12 @@ impl Game<'_> {
         };
         let (x, z) = (p.x, p.z);
         // A column sent again while it is resident (a bulk edit): only what changed is lit and meshed again.
-        let resident = self.world.chunks.contains_key(&(x, z));
+        // A client-only column a mod shows there is not the server's: the server's replaces it whole.
+        let resident = self
+            .world
+            .chunks
+            .get(&(x, z))
+            .is_some_and(|c| c.client_only == 0);
         if resident {
             horizon_client::spans::time("replace_remote", || {
                 self.streaming.replace_remote(&mut self.world, chunk)

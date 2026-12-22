@@ -274,10 +274,11 @@ impl Game<'_> {
 
     /// Only enabled LOD worlds extend the renderer's range, never simulation.
     pub(super) fn terrain_distance(&self) -> i32 {
+        let reach = self.client_only_reach;
         if self.lod.is_some() {
-            self.streaming.radius.max(self.lod_distance() as i32)
+            self.streaming.radius.max(self.lod_distance() as i32).max(reach)
         } else {
-            self.streaming.radius
+            self.streaming.radius.max(reach)
         }
     }
 

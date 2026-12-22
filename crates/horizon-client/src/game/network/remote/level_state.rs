@@ -334,6 +334,9 @@ impl Game<'_> {
             .copied()
             .filter(|&(x, z)| !Self::chunk_inside_remote_range(center, distance, x, z))
             .collect();
+        // The client-only columns a mod shows (`native_set_client_only_column`) are out there on purpose.
+        let client_only = self.client_only_among(&gone);
+        gone.retain(|key| !client_only.contains(key));
         self.forget_remote_columns(&mut gone, true)
     }
     /// Every column goes with the client level. Returns the positions it
@@ -353,6 +356,12 @@ impl Game<'_> {
         gone: &mut horizon_client::fast_hash::FxHashSet<(i32, i32)>,
         keep_terrain: bool,
     ) -> Vec<(i32, i32)> {
+        // A client-only column was never the server's: it leaves quietly.
+        let client_only = self.client_only_among(&*gone);
+        if !client_only.is_empty() {
+            gone.retain(|key| !client_only.contains(key));
+            self.remove_client_only_columns(&client_only);
+        }
         if gone.is_empty() {
             return Vec::new();
         }
