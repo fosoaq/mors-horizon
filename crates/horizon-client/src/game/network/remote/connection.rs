@@ -24,6 +24,23 @@ struct RemoteStart {
 }
 
 impl Game<'_> {
+    /// The attempt to plan after a connection ended, as the hooks (`last_server.rs`) answer it.
+    pub(super) fn reconnect_after(
+        &mut self,
+        reason: &str,
+        key: Option<&str>,
+        from_server: bool,
+    ) -> Option<horizon_hooks::Reconnect> {
+        self.last_server.ended(reason, key, from_server)
+    }
+    /// The server let the player in.
+    pub(super) fn reconnect_joined(&self) {
+        self.last_server.joined();
+    }
+    /// The player left the server on purpose.
+    pub(super) fn reconnect_left(&mut self) {
+        self.last_server.left();
+    }
     /// A `Holder<SoundEvent>` off the wire: an inline event's location, or
     /// the name of a registered one.
     pub(super) fn remote_sound_name_body(
@@ -850,7 +867,7 @@ impl Game<'_> {
         self.finish_perf();
         if reason.is_none() {
             // Leaving on purpose: nothing for auto-reconnect to retry.
-            self.last_server.left();
+            self.reconnect_left();
         }
         self.clear_waypoints();
         self.hud_disconnected();

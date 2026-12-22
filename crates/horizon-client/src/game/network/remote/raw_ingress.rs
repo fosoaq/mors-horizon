@@ -146,7 +146,7 @@ impl Game<'_> {
         self.reset_book_view();
         const KEY: &str = "disconnect.packetError";
         let reason = Text::translate(KEY, &[]);
-        let plan = self.last_server.ended(&reason.plain(), Some(KEY), false);
+        let plan = self.reconnect_after(&reason.plain(), Some(KEY), false);
         self.leave_server(Some(reason))?;
         horizon_client::last_server::offer(self.title.as_mut(), plan);
         Ok(())
@@ -312,7 +312,7 @@ impl Game<'_> {
                     if let Err(why) = self.set_registries(registries) {
                         return self.packet_error(&why.to_string());
                     }
-                    self.last_server.joined();
+                    self.reconnect_joined();
                     self.close_dialogs();
                     if let Some(r) = self.remote.as_mut() {
                         r.joined = true;
@@ -526,7 +526,7 @@ impl Game<'_> {
                     if let Some(exception) = &exception {
                         self.store_disconnection_report(exception);
                     }
-                    let plan = self.last_server.ended(&reason, key.as_deref(), from_server);
+                    let plan = self.reconnect_after(&reason, key.as_deref(), from_server);
                     let shown = component
                         .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
                         .map_or_else(|| Text::literal(reason), Text::from);
