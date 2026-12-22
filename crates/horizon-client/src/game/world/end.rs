@@ -1675,65 +1675,75 @@ impl Game<'_> {
         camera: glam::DVec3,
     ) -> impl FnMut(&super::dragon::Crystal, &mut Vec<Vertex>) + '_ {
         let model = self.crystal_model.as_ref();
-        let sprite = self
+        let uv = self
             .gui
             .atlas
             .sprites
             .get("entity/end_crystal/end_crystal")
-            .copied();
+            .map(|r| [r.u0, r.v0, r.u1, r.v1]);
         let partial = self.clock.fraction() as f32;
-        move |crystal, out| {
-            let (Some(model), Some(r)) = (model, sprite) else {
-                return;
-            };
-            let uv = [r.u0, r.v0, r.u1, r.v1];
-            let feet = glam::DVec3::new(crystal.position.x, crystal.position.y, crystal.position.z);
-            let rel = feet - camera;
-            if rel.length_squared() > 256.0 * 256.0 {
-                return;
-            }
-            self.mark_entity(out.len(), "minecraft:end_crystal");
-            self.mark_object_motion(out.len(), crystal.id);
-            let age = crystal.time as f32 + partial;
-            let light = self.world.light(
-                feet.x.floor() as i32,
-                feet.y.floor() as i32,
-                feet.z.floor() as i32,
+        move |crystal, out| self.end_crystal_draw(camera, model, uv, partial, crystal, out)
+    }
+
+    /// One end crystal's model and its beam, drawn on its own so a mod can reach them.
+    fn end_crystal_draw(
+        &self,
+        camera: glam::DVec3,
+        model: Option<&horizon_client::mobs::Part>,
+        uv: Option<[f32; 4]>,
+        partial: f32,
+        crystal: &super::dragon::Crystal,
+        out: &mut Vec<Vertex>,
+    ) {
+        let (Some(model), Some(uv)) = (model, uv) else {
+            return;
+        };
+        let feet = glam::DVec3::new(crystal.position.x, crystal.position.y, crystal.position.z);
+        let rel = feet - camera;
+        if rel.length_squared() > 256.0 * 256.0 {
+            return;
+        }
+        self.mark_entity(out.len(), "minecraft:end_crystal");
+        self.mark_object_motion(out.len(), crystal.id);
+        let age = crystal.time as f32 + partial;
+        let light = self.world.light(
+            feet.x.floor() as i32,
+            feet.y.floor() as i32,
+            feet.z.floor() as i32,
+        );
+        let packed = (u32::from(light >> 4) * 16) | ((u32::from(light & 15) * 16) << 8);
+        let poses = horizon_client::end_crystal::poses(model, age, crystal.show_bottom);
+        // poseStack.scale(2) then translate(0, -0.5, 0), not flipped.
+        let base = glam::Mat4::from_translation(rel.as_vec3())
+            * glam::Mat4::from_scale(glam::Vec3::splat(2.0))
+            * glam::Mat4::from_translation(glam::Vec3::new(0.0, -0.5, 0.0));
+        let start = out.len();
+        horizon_client::mobs::render::draw(
+            model,
+            base,
+            &poses,
+            uv,
+            0xFFFF_FFFF,
+            packed,
+            0,
+            out,
+        );
+        // HDR output: the crystal shines; its tier's window leaves the dark base alone
+        // (entity.wgsl hdr_entity_mark).
+        for v in &mut out[start..] {
+            v.layer |= u32::from(horizon_client::mesher::BRIGHT) << 16;
+        }
+        self.lit_entity(start..out.len());
+        if let Some(target) = crystal.beam {
+            // The beam from the target's centre up to the bobbing crystal.
+            let from = glam::DVec3::new(
+                f64::from(target[0]) + 0.5,
+                f64::from(target[1]) + 0.5,
+                f64::from(target[2]) + 0.5,
             );
-            let packed = (u32::from(light >> 4) * 16) | ((u32::from(light & 15) * 16) << 8);
-            let poses = horizon_client::end_crystal::poses(model, age, crystal.show_bottom);
-            // poseStack.scale(2) then translate(0, -0.5, 0), not flipped.
-            let base = glam::Mat4::from_translation(rel.as_vec3())
-                * glam::Mat4::from_scale(glam::Vec3::splat(2.0))
-                * glam::Mat4::from_translation(glam::Vec3::new(0.0, -0.5, 0.0));
-            let start = out.len();
-            horizon_client::mobs::render::draw(
-                model,
-                base,
-                &poses,
-                uv,
-                0xFFFF_FFFF,
-                packed,
-                0,
-                out,
-            );
-            // HDR output: the crystal shines; its tier's window leaves the dark base alone
-            // (entity.wgsl hdr_entity_mark).
-            for v in &mut out[start..] {
-                v.layer |= u32::from(horizon_client::mesher::BRIGHT) << 16;
-            }
-            self.lit_entity(start..out.len());
-            if let Some(target) = crystal.beam {
-                // The beam from the target's centre up to the bobbing crystal.
-                let from = glam::DVec3::new(
-                    f64::from(target[0]) + 0.5,
-                    f64::from(target[1]) + 0.5,
-                    f64::from(target[2]) + 0.5,
-                );
-                let delta = feet - from
-                    + glam::DVec3::new(0.0, f64::from(horizon_client::end_crystal::y(age)), 0.0);
-                self.crystal_beam(from, delta, age, camera, out);
-            }
+            let delta = feet - from
+                + glam::DVec3::new(0.0, f64::from(horizon_client::end_crystal::y(age)), 0.0);
+            self.crystal_beam(from, delta, age, camera, out);
         }
     }
 
