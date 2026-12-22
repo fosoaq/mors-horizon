@@ -1845,6 +1845,8 @@ struct Game<'a> {
     native_world_request: Option<native_world_request::Request>,
     /// The built-in screen a mod asked the title to open on its next frame.
     native_title_request: Option<native_title_request::PendingTitleRequest>,
+    /// How far, in chunks, a native mod's client-only columns reach (0 when it shows none).
+    client_only_reach: i32,
     /// Armor slots: head, chest, legs, feet.
     armor: [Option<ItemStack>; 4],
     /// The off hand (Inventory slot 40, saved as slot 150; menu slot 564 here).

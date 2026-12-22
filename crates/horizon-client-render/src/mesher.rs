@@ -370,6 +370,20 @@ impl Mesher<'_> {
         &mut self,
         region: &[[Option<&Chunk>; 3]; 3],
         sy: i32,
+        out: SectionMesh,
+        scratch: &mut MeshScratch,
+    ) -> SectionMesh {
+        let alpha = region[1][1].map_or(0, |c| c.client_only);
+        let mut out = self.mesh_section_reusing(region, sy, out, scratch);
+        if alpha != 0 {
+            out.fade_client_only(alpha);
+        }
+        out
+    }
+    fn mesh_section_reusing(
+        &mut self,
+        region: &[[Option<&Chunk>; 3]; 3],
+        sy: i32,
         mut out: SectionMesh,
         scratch: &mut MeshScratch,
     ) -> SectionMesh {

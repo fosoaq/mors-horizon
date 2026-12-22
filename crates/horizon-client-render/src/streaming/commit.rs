@@ -881,7 +881,10 @@ impl Streaming {
                 if !world.chunks.contains_key(&(x, z)) {
                     return false;
                 }
-                if !ranges.in_view(x, z) {
+                // A client-only column a mod shows (`Chunk::client_only`) is drawn wherever it is.
+                if !ranges.in_view(x, z)
+                    && world.chunks.get(&(x, z)).is_none_or(|c| c.client_only == 0)
+                {
                     *self.waiting.entry((x, z)).or_default() |= sections;
                     return false;
                 }

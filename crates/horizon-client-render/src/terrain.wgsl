@@ -1017,11 +1017,17 @@ fn terrain_vertex(position: vec3<f32>, uv: vec2<f32>, layer: u32, color: vec4<f3
             }
         }
     }
-    var block = f32(light.y);
-    if globals.time.z != 0.0 {
+    // A client-only column's vertex (mesher.rs's `CLIENT_ONLY_SKY`): full sky light, the block
+    // light byte is its alpha. No real vertex has a sky light byte past 240.
+    let ghost = light.x == 255u;
+    var block = select(f32(light.y), 0.0, ghost);
+    if !ghost && globals.time.z != 0.0 {
         block = max(block, dynamic_block_light(pos));
     }
     var lit = vec4(color.rgb, 1.0) * sample_lightmap(f32(light.x) / 16.0, block / 16.0);
+    if ghost {
+        lit.a = f32(light.y) / 255.0;
+    }
     if globals.colored_count.x > 0u {
         lit = vec4(min(lit.rgb + color.rgb * native_colored_light(pos), vec3(1.0)), lit.a);
     }

@@ -212,6 +212,10 @@ impl QuadLook {
     }
 }
 
+/// A terrain vertex whose sky light byte is this (a real one is at most 240) belongs to a
+/// client-only column drawn translucent: its block light byte is the alpha. `terrain.wgsl`'s
+/// `terrain_vertex` reads it.
+pub const CLIENT_ONLY_SKY: u16 = 0xFF;
 /// Set on a terrain vertex's sprite layer when its texture alpha must be ignored.
 pub const OPAQUE_LAYER: u16 = 1 << 15;
 /// `TerrainVertex::color`'s alpha byte, stored inverted so the usual 0xFF means nothing: bits

@@ -83,6 +83,58 @@ impl SectionMesh {
             self.sprite_layers.push(layer);
         }
     }
+    /// A client-only column's section (`Chunk::client_only`): every quad in the translucent pass
+    /// drawn at `alpha`/255 (the vertex light says so: `CLIENT_ONLY_SKY`), nothing for block
+    /// entities or light colours.
+    /// 255 leaves it a solid mesh (lit the same way).
+    pub fn fade_client_only(&mut self, alpha: u8) {
+        self.block_entities.clear();
+        self.lights.clear();
+        self.solid_tints.clear();
+        self.solid_greedy.clear();
+        self.merge = false;
+        self.packed.clear();
+        self.packed_far = false;
+        self.narrow = false;
+        self.narrow_sourced = false;
+        self.narrow_looks.clear();
+        self.translucent_packed.clear();
+        self.meshlets.clear();
+        if alpha == u8::MAX {
+            // Solid, but lit as the faint ones are: the cached blocks have no light of their own.
+            // No tints: the compact layout has no room for that light.
+            for v in self.solid.iter_mut().chain(&mut self.translucent) {
+                v.light = crate::mesher::CLIENT_ONLY_SKY | u16::from(alpha) << 8;
+            }
+            return;
+        }
+        let solid_quads = self.solid.len() / 4;
+        let translucent_quads = self.translucent.len() / 4;
+        if !self.translucent_sources.is_empty() || !self.solid_sources.is_empty() {
+            self.translucent_sources
+                .resize(translucent_quads, TerrainSource::default());
+            self.solid_sources
+                .resize(solid_quads, TerrainSource::default());
+            self.translucent_sources.append(&mut self.solid_sources);
+        }
+        if !self.translucent_looks.is_empty() || !self.solid_looks.is_empty() {
+            self.translucent_looks
+                .resize(translucent_quads, QuadLook::default());
+            self.solid_looks.resize(solid_quads, QuadLook::default());
+            self.translucent_looks.append(&mut self.solid_looks);
+        }
+        self.translucent.append(&mut self.solid);
+        // `sort_solid` already laid the solid quads out for the renderer to draw as opaque.
+        self.sides = Sides::default();
+        for v in &mut self.translucent {
+            // `OPAQUE_LAYER` in the translucent pass means a mod's faded block (`terrain_fade`).
+            v.layer &= !crate::mesher::OPAQUE_LAYER;
+            // The colour's alpha byte holds the HDR tier and the fluid and emission marks, so the
+            // alpha travels in the light (`terrain.wgsl`'s `terrain_vertex`).
+            v.light = crate::mesher::CLIENT_ONLY_SKY | u16::from(alpha) << 8;
+        }
+        self.bounds = self.compute_bounds();
+    }
     /// Finish the compact layer list after meshing has emitted all faces.
     pub fn finish_sprite_layers(&mut self) {
         self.sprite_layers.sort_unstable();

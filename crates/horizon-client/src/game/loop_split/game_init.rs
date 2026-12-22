@@ -434,6 +434,7 @@ impl<'a> Game<'a> {
             title: None,
             native_world_request: None,
             native_title_request: None,
+            client_only_reach: 0,
             armor: [None, None, None, None],
             offhand: None,
             equipment: Default::default(),
