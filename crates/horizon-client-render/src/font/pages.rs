@@ -385,11 +385,7 @@ impl PageSet {
                     if !ttf.fits_atlas(id, (SIZE, SIZE)) {
                         return self.missing.glyph;
                     }
-                    return Glyph {
-                        advance: ttf.advance(id),
-                        offset: 1.0,
-                        ..Default::default()
-                    };
+                    return ttf.metrics(id);
                 }
                 _ => continue,
             }
@@ -470,11 +466,7 @@ impl PageSet {
                 }
                 Provider::TrueType(filter, ttf) if filter.passes(font.uniform, font.japanese) => {
                     let Some(id) = ttf.glyph_id(ch) else { continue };
-                    let metrics = Glyph {
-                        advance: ttf.advance(id),
-                        offset: 1.0,
-                        ..Default::default()
-                    };
+                    let metrics = ttf.metrics(id);
                     if non_fishy && page_fishy(metrics) {
                         same_selection = false;
                         continue;

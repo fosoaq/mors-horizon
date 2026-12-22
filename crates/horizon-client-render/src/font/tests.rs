@@ -2332,3 +2332,93 @@ fn a_wide_unihex_override_draws_capped_columns_but_keeps_its_advance() {
     let rect = a.rect.expect("the glyph is in the atlas");
     assert_eq!(rect.texels((4096, 1024)), (32, 16));
 }
+
+fn geist_font(name: &str, extra: &str) -> (Font, PathBuf) {
+    let def = format!(
+        r#"{{"providers":[{{"type":"ttf","file":"minecraft:geist.ttf","size":11,"oversample":4{extra}}}]}}"#
+    );
+    let root = root(
+        name,
+        &[
+            ("assets/minecraft/font/default.json", def.as_bytes()),
+            (
+                "assets/minecraft/font/geist.ttf",
+                horizon_theme::fonts::GEIST_REGULAR,
+            ),
+        ],
+    );
+    (load(&root), root)
+}
+
+#[test]
+fn a_font_without_the_kerning_key_keeps_whole_pixel_advances_and_no_pairs() {
+    let (font, root) = geist_font("kerning-off", "");
+    for c in ('A'..='Z').chain('a'..='z') {
+        let g = font.glyph(c);
+        assert!(g.kern.is_none(), "{c}");
+        // Hinted advances are whole oversampled pixels.
+        assert_eq!(g.advance * 4.0, (g.advance * 4.0).round(), "{c}");
+    }
+    assert_eq!(font.glyph('A').kerning(&font.glyph('V')), 0.0);
+    assert_eq!(
+        font.advance_after(&mut None, 'A', &Style::default()),
+        font.advance('A', &Style::default())
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_kerning_font_keeps_fractions_and_pulls_pairs_of_the_font_together() {
+    let (plain, plain_root) = geist_font("kerning-plain", "");
+    let (font, root) = geist_font("kerning-on", r#","kerning":true"#);
+    let style = Style::default();
+    // The advance is the font's, not rounded to an oversampled pixel.
+    let fractional = ('a'..='z')
+        .filter(|&c| (font.glyph(c).advance * 4.0).fract().abs() > 1e-3)
+        .count();
+    assert!(fractional > 10, "{fractional} fractional advances");
+    for c in ['A', 'V', 'a'] {
+        assert!((font.glyph(c).advance - plain.glyph(c).advance).abs() <= 0.125 + 1e-4);
+    }
+    // 'AV' is a classic kerning pair, 'HH' is not.
+    let (a, v) = (font.glyph('A'), font.glyph('V'));
+    let gap = a.kerning(&v);
+    assert!(gap < -0.5, "A, V: {gap}");
+    assert_eq!(a.kerning(&a), 0.0);
+    // The gap carries into every measure of a text.
+    let single = a.advance + v.advance;
+    let mut prev = None;
+    let pair =
+        font.advance_after(&mut prev, 'A', &style) + font.advance_after(&mut prev, 'V', &style);
+    assert!(
+        (pair - (single + gap)).abs() < 1e-4,
+        "{pair} {single} {gap}"
+    );
+    let run = "AVAVAVAVAVAVAVAVAVAV";
+    let unkerned: f32 = run.chars().map(|c| font.glyph(c).advance).sum();
+    assert!(font.width(run) < unkerned.floor());
+    assert_eq!(font.width(run), font.width_text(&Text::literal(run)));
+    // What fits is measured the same way.
+    let fits = font.fit(run, 40.0);
+    assert!(fits > plain.fit(run, 40.0), "{fits}");
+    // Glyphs of different fonts have no pair, and a glyph snaps to the screen pixel grid.
+    assert_eq!(a.kerning(&plain.glyph('V')), 0.0);
+    assert_eq!(a.kern.unwrap().snapped(1.30), 1.25);
+    assert_eq!(a.kern.unwrap().snapped(1.40), 1.5);
+    let _ = std::fs::remove_dir_all(root);
+    let _ = std::fs::remove_dir_all(plain_root);
+}
+
+#[test]
+fn kerning_pairs_survive_a_change_of_the_pixel_grid() {
+    let (font, root) = geist_font("kerning-grid", r#","kerning":true,"pixel_grid":true"#);
+    let at = |grid: f32| {
+        font.set_pixel_grid(grid);
+        font.glyph('A').kerning(&font.glyph('V'))
+    };
+    let (one, three) = (at(1.0), at(3.0));
+    assert!(one < 0.0 && three < 0.0);
+    // The same pair, in the same GUI pixels, up to the rounding of the em to whole pixels.
+    assert!((one - three).abs() < 0.12, "{one} {three}");
+    let _ = std::fs::remove_dir_all(root);
+}

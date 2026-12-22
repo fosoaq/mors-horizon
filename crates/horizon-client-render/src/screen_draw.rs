@@ -247,11 +247,12 @@ impl Measure<'_> {
     pub fn head(&self, t: &Text, max: i32) -> Text {
         let mut left = max as f32;
         let mut out = Text::empty();
+        let mut prev = None;
         for span in &t.spans {
             let mut end = None;
             let mut position = 0;
             for (i, c, style) in formatted(&span.text, &span.style, &span.style) {
-                left -= self.0.advance(c, &style);
+                left -= self.0.advance_after(&mut prev, c, &style);
                 if left >= 0.0 {
                     position = i + 1;
                 } else {
@@ -297,6 +298,7 @@ impl Measure<'_> {
         let root = Style::default();
         'restart: loop {
             let (mut width, mut had_visible) = (0.0f32, false);
+            let mut prev = None;
             let (mut last_space, mut last_space_style) = (None::<usize>, Style::default());
             let mut offset = 0;
             for (pi, (contents, style)) in parts.iter().enumerate() {
@@ -310,7 +312,7 @@ impl Measure<'_> {
                             last_space = Some(at);
                             last_space_style = st.clone();
                         }
-                        let w = self.0.advance(c, &st);
+                        let w = self.0.advance_after(&mut prev, c, &st);
                         width += w;
                         if !had_visible || width <= max {
                             had_visible |= w != 0.0;

@@ -266,6 +266,7 @@ fn run_pass(
                     bottom: 0.0,
                     advance: 6.0,
                     offset: 0.0,
+                    kern: None,
                 };
                 let text = "Block entity 42!";
                 let call = TextRun {

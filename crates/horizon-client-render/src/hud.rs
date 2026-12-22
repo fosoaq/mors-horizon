@@ -3837,6 +3837,30 @@ fn is_plain_ltr_ascii(text: &crate::text::Text) -> bool {
     !crate::lang::bidirectional() && text.spans.iter().all(|span| span.text.is_ascii())
 }
 
+/// Kerning against the glyph before: the gap goes to that glyph's advance (so an underline
+/// runs on through it) and moves the pen. `prev` is the last glyph of a `"kerning"` font.
+fn kern_before(
+    glyphs: &mut [PreparedGlyph],
+    prev: &mut Option<crate::font::Glyph>,
+    next: crate::font::Glyph,
+    cursor: &mut f32,
+) {
+    if let (Some(before), Some(last)) = (prev.as_ref(), glyphs.last_mut()) {
+        let gap = before.kerning(&next);
+        last.advance += gap;
+        *cursor += gap;
+    }
+    *prev = next.kern.is_some().then_some(next);
+}
+
+/// Where a glyph is drawn: a `"kerning"` glyph's pen position is a fraction, and its bitmap
+/// sits on a whole screen pixel counted from the text's own start `origin`.
+fn placed(origin: f32, pen: f32, glyph: &crate::font::Glyph) -> f32 {
+    glyph
+        .kern
+        .map_or(pen, |kern| origin + kern.snapped(pen - origin))
+}
+
 fn prepare_glyphs_plain_ascii(
     font: &crate::font::Font,
     text: &str,
@@ -3847,6 +3871,7 @@ fn prepare_glyphs_plain_ascii(
 ) -> f32 {
     let default_style = crate::text::Style::default();
     let mut cursor = x;
+    let mut prev: Option<crate::font::Glyph> = None;
     for byte in text.bytes() {
         let ch = char::from(byte);
         let mut g = font.glyph(ch);
@@ -3859,8 +3884,10 @@ fn prepare_glyphs_plain_ascii(
             g.rect = font.native_missing_rect();
         }
         let advance = page.map_or(g.advance, |p| p.glyph.advance);
+        let drawn = page.map_or(g, |p| p.glyph);
+        kern_before(glyphs, &mut prev, drawn, &mut cursor);
         glyphs.push(PreparedGlyph {
-            x: cursor,
+            x: placed(x, cursor, &drawn),
             glyph: g,
             page,
             effect: None,
@@ -3891,6 +3918,7 @@ fn prepare_glyphs_ascii(
     let alpha = (color >> 24) as u8;
     let mut cursor = x;
     let mut previous = None;
+    let mut prev: Option<crate::font::Glyph> = None;
     for span in &text.spans {
         if span.text.is_empty() {
             continue;
@@ -3935,8 +3963,9 @@ fn prepare_glyphs_ascii(
             }
             let drawn_glyph = page.map_or(g, |p| p.glyph);
             let advance = drawn_glyph.advance + if bold { drawn_glyph.offset } else { 0.0 };
+            kern_before(glyphs, &mut prev, drawn_glyph, &mut cursor);
             glyphs.push(PreparedGlyph {
-                x: cursor,
+                x: placed(x, cursor, &drawn_glyph),
                 glyph: g,
                 page,
                 effect,
@@ -3974,6 +4003,7 @@ fn prepare_glyphs_general(
     let alpha = (color >> 24) as u8;
     let mut cursor = x;
     let mut previous = None;
+    let mut prev: Option<crate::font::Glyph> = None;
     for (i, (ch, style)) in text.chars().enumerate() {
         let object = (ch == '\u{fffc}')
             .then_some(style.inline_object.as_ref())
@@ -3999,6 +4029,7 @@ fn prepare_glyphs_general(
                 bottom: 8.0,
                 advance: 8.0,
                 offset: 1.0,
+                kern: None,
             }
         } else {
             font.glyph_styled(ch, style)
@@ -4035,8 +4066,9 @@ fn prepare_glyphs_general(
         let bold = object.is_none() && style.is_bold();
         let drawn_glyph = page.map_or(g, |p| p.glyph);
         let advance = drawn_glyph.advance + if bold { drawn_glyph.offset } else { 0.0 };
+        kern_before(glyphs, &mut prev, drawn_glyph, &mut cursor);
         glyphs.push(PreparedGlyph {
-            x: cursor,
+            x: placed(x, cursor, &drawn_glyph),
             glyph: g,
             page,
             effect,
