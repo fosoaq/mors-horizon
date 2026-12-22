@@ -2752,6 +2752,7 @@ dependencies = [
  "smallvec",
  "symphonia",
  "tempfile",
+ "ttf-parser",
  "unicode-bidi",
  "ureq",
  "wgpu",

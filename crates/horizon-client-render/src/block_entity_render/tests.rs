@@ -688,6 +688,7 @@ fn sign_text_draws_each_glyph_over_its_own_box() {
         bottom: 8.0,
         advance: 5.0,
         offset: 0.5,
+        kern: None,
     };
     let scene_defaults = SceneDefaults::default();
     let scene = scene_defaults.sign_scene(&world, &sprites, &glyph);
@@ -738,6 +739,7 @@ fn styled_sign_quads_follow_vanilla_glyph_and_effect_bounds() {
         bottom: 8.0,
         advance: 5.0,
         offset: 0.5,
+        kern: None,
     };
     let mut call = TextCall {
         matrix: Mat4::IDENTITY,

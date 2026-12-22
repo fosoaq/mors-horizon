@@ -247,11 +247,12 @@ impl Measure<'_> {
     pub fn head(&self, t: &Text, max: i32) -> Text {
         let mut left = max as f32;
         let mut out = Text::empty();
+        let mut prev = None;
         for span in &t.spans {
             let mut end = None;
             let mut position = 0;
             for (i, c, style) in formatted(&span.text, &span.style, &span.style) {
-                left -= self.0.advance(c, &style);
+                left -= self.0.advance_after(&mut prev, c, &style);
                 if left >= 0.0 {
                     position = i + 1;
                 } else {
@@ -406,6 +407,7 @@ impl<'a, 't> LineSplitter<'a, 't> {
     fn next_break(&mut self) -> Option<(usize, Style, bool, bool)> {
         let reset = Style::default();
         let (mut width, mut had_visible, mut offset) = (0.0f32, false, 0usize);
+        let mut prev = None;
         let mut last_space: Option<(usize, Style)> = None;
         for pi in self.head..self.parts.len() {
             let part = &self.parts[pi];
@@ -429,7 +431,7 @@ impl<'a, 't> LineSplitter<'a, 't> {
                 if c == ' ' {
                     last_space = Some((at, style.clone()));
                 }
-                let step = self.font.advance(c, &style);
+                let step = self.font.advance_after(&mut prev, c, &style);
                 width += step;
                 if had_visible && width > self.max {
                     let (at, split_style, skip) = match last_space {
