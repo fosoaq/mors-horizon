@@ -433,7 +433,7 @@ struct TrueType {
     /// `"kerning": true` (not vanilla): advances stay in fractional pixels, and the font's
     /// pairs (when it has any) move glyphs together or apart.
     kerning: bool,
-    pairs: Option<&'static kerning::Kerning>,
+    pairs: Option<Arc<kerning::Kerning>>,
 }
 enum Provider {
     Space(Filter, HashMap<char, f32>),
@@ -1191,7 +1191,12 @@ impl TrueType {
         self.kerning.then(|| {
             let os = self.oversample.get();
             let unit = self.font.as_scaled(self.scale.get()).h_scale_factor() / os;
-            KernRef::new(self.pairs, id.0, unit, 1.0 / os)
+            KernRef::new(
+                self.pairs.as_deref().map(kerning::Kerning::id),
+                id.0,
+                unit,
+                1.0 / os,
+            )
         })
     }
     /// A glyph's metrics without its bitmap.
