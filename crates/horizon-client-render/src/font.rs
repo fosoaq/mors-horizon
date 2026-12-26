@@ -501,6 +501,8 @@ pub struct Font {
     pages: RefCell<Option<Box<PageFonts>>>,
     /// Set anew for each font and each `reset_cache` (see `epoch`).
     generation: std::cell::Cell<u64>,
+    /// The font a mod asked to stand for `minecraft:default` (`set_default_alias`).
+    default_alias: RefCell<Option<Arc<str>>>,
     /// "Force Unicode Font": the `uniform` filter option.
     pub uniform: bool,
     /// "Japanese Glyph Variants": the `jp` filter option.
@@ -1647,6 +1649,7 @@ impl Font {
             unread: std::cell::Cell::new(metrics_only),
             pages: RefCell::new(None),
             generation: std::cell::Cell::new(next_generation()),
+            default_alias: RefCell::new(None),
             uniform: false,
             japanese: false,
         };
@@ -1795,6 +1798,21 @@ impl Font {
     pub fn epoch(&self) -> u64 {
         self.generation.get() << 2 | u64::from(self.uniform) << 1 | u64::from(self.japanese)
     }
+    /// Makes the font `id` (`mors:inter_game`) stand for `minecraft:default`: text in the default font is laid out
+    /// and drawn from it, with no resource reload. `None` puts the default back. Text laid out before is stale
+    /// (`epoch` changes). A font `id` the resources do not have draws the missing glyph, as vanilla does.
+    pub fn set_default_alias(&self, id: Option<&str>) {
+        let id = id.filter(|id| *id != DEFAULT);
+        if self.default_alias.borrow().as_deref() == id {
+            return;
+        }
+        *self.default_alias.borrow_mut() = id.map(Arc::from);
+        self.generation.set(next_generation());
+    }
+    /// The font `id` stands for: the alias when it is the default font.
+    fn aliased(&self, id: &str) -> Option<Arc<str>> {
+        if id == DEFAULT { self.default_alias.borrow().clone() } else { None }
+    }
     /// The glyph for a character in the default font (FontSet.getGlyph).
     pub fn glyph(&self, c: char) -> Glyph {
         self.glyph_of(DEFAULT, c)
@@ -1855,6 +1873,15 @@ impl Font {
         id: &str,
         f: impl FnOnce(&mut pages::PageSet, &mut Cache) -> T,
     ) -> Option<T> {
+        let alias = self.aliased(id);
+        self.with_exact_page_set(alias.as_deref().unwrap_or(id), f)
+    }
+
+    fn with_exact_page_set<T>(
+        &self,
+        id: &str,
+        f: impl FnOnce(&mut pages::PageSet, &mut Cache) -> T,
+    ) -> Option<T> {
         let mut pages = self.pages.borrow_mut();
         let pages = pages.as_mut()?;
         let mut cache = self.loaded();
@@ -1884,7 +1911,7 @@ impl Font {
     }
 
     pub(crate) fn page_white(&self) -> Option<PageGlyph> {
-        self.with_page_set(DEFAULT, |set, _| set.white)
+        self.with_exact_page_set(DEFAULT, |set, _| set.white)
     }
 
     /// Native rendering still needs a missing glyph if a shader variant failed.
@@ -1936,6 +1963,8 @@ impl Font {
         self.cached_glyph(id, c, true)
     }
     fn cached_glyph(&self, id: &str, c: char, non_fishy: bool) -> Glyph {
+        let alias = self.aliased(id);
+        let id = alias.as_deref().unwrap_or(id);
         let mut cache = self.loaded();
         let Cache {
             sets,
@@ -2114,6 +2143,8 @@ impl Font {
 
     fn pick_obfuscated(&self, id: &str, advance: f32) -> Option<char> {
         use horizon_core::random::RandomSource;
+        let alias = self.aliased(id);
+        let id = alias.as_deref().unwrap_or(id);
         let width = advance.ceil() as i32;
         let mut cache = self.loaded();
         let Cache {
