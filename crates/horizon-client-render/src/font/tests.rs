@@ -645,6 +645,45 @@ fn styles_pick_their_font_and_unknown_fonts_draw_missing_glyphs() {
     assert!(!font.take_patches().is_empty());
 }
 
+/// A mod can make another font stand for the default one and put the default back, with no reload.
+#[test]
+fn a_default_alias_lays_out_default_text_in_another_font() {
+    let sheet = png(16, 8, |x, _| x < 2 || (8..14).contains(&x));
+    let default = br#"{"providers":[{"type":"bitmap","file":"minecraft:font/a.png","ascent":7,"chars":["ab"]}]}"#;
+    let alt = br#"{"providers":[{"type":"bitmap","file":"minecraft:font/a.png","ascent":7,"chars":["ba"]}]}"#;
+    let root = root(
+        "alias",
+        &[
+            ("assets/minecraft/font/default.json", default),
+            ("assets/minecraft/font/alt.json", alt),
+            ("assets/minecraft/textures/font/a.png", &sheet),
+        ],
+    );
+    let font = load(&root);
+    let _ = std::fs::remove_dir_all(&root);
+    let was = font.epoch();
+    assert_eq!(
+        (font.glyph('a').advance, font.glyph('b').advance),
+        (3.0, 7.0)
+    );
+    font.set_default_alias(Some("minecraft:alt"));
+    assert_ne!(font.epoch(), was, "text laid out before is stale");
+    assert_eq!(
+        (font.glyph('a').advance, font.glyph('b').advance),
+        (7.0, 3.0)
+    );
+    assert_eq!(font.width_text(&Text::literal("ab")), 10.0);
+    // A font named outright is unchanged, and so is the same alias asked twice.
+    let again = font.epoch();
+    font.set_default_alias(Some("minecraft:alt"));
+    assert_eq!(font.epoch(), again);
+    font.set_default_alias(None);
+    assert_eq!(
+        (font.glyph('a').advance, font.glyph('b').advance),
+        (3.0, 7.0)
+    );
+}
+
 /// `FontSet.computeGlyphInfo`: `SelectedGlyphs.any` is the first provider's glyph, fishy
 /// advance or not, and is what is drawn and measured; `nonFishy`, what obfuscated text draws,
 /// is the first provider whose advance is within 0..32, else the missing glyph.
