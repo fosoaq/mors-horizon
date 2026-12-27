@@ -801,7 +801,9 @@ impl Game<'_> {
         if let Some(e) = eye {
             self.particles.camera = e;
         }
-        let (rain, _) = self.weather_levels(1.0);
+        // The rain the frame draws (a client mod's `sky_environment` answer included): the splashes,
+        // the rain sound and what rain puts out are visuals; gameplay keeps the world's level.
+        let (rain, _) = self.view_weather(1.0);
         // `tick_weather_effects`: asked once per client tick before vanilla's
         // rain splashes and ambient rain sound, even when dry or Horizon Weather
         // is off, so a mod can drive its own weather effects.
